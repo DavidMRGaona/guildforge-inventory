@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Inventory;
+
+use App\Application\Modules\DTOs\PermissionDTO;
+use App\Modules\ModuleServiceProvider;
+use Modules\Inventory\Application\Services\CategoryServiceInterface;
+use Modules\Inventory\Application\Services\LocationServiceInterface;
+use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentCategoryRepository;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentLocationRepository;
+use Modules\Inventory\Infrastructure\Services\CategoryService;
+use Modules\Inventory\Infrastructure\Services\LocationService;
+use Modules\Inventory\Policies\InventoryCategoryPolicy;
+use Modules\Inventory\Policies\InventoryLocationPolicy;
+
+/**
+ * Inventory («Inventario»): the association's assets, as the law asks every association to keep
+ * them (LO 1/2002, art. 14.1). A panel tool for the board; resources are discovered from
+ * src/Filament/Resources.
+ */
+final class InventoryServiceProvider extends ModuleServiceProvider
+{
+    public function moduleName(): string
+    {
+        return 'inventory';
+    }
+
+    public function register(): void
+    {
+        parent::register();
+
+        $this->app->bind(CategoryRepositoryInterface::class, EloquentCategoryRepository::class);
+        $this->app->bind(LocationRepositoryInterface::class, EloquentLocationRepository::class);
+        $this->app->bind(CategoryServiceInterface::class, CategoryService::class);
+        $this->app->bind(LocationServiceInterface::class, LocationService::class);
+    }
+
+    /**
+     * @return array<class-string, class-string>
+     */
+    public function registerPolicies(): array
+    {
+        return [
+            InventoryCategoryModel::class => InventoryCategoryPolicy::class,
+            InventoryLocationModel::class => InventoryLocationPolicy::class,
+        ];
+    }
+
+    /**
+     * None is suggested for any role: an administrator gives them to the roles of the board
+     *
+     * @return array<PermissionDTO>
+     */
+    public function registerPermissions(): array
+    {
+        $permissions = [];
+
+        foreach (['view_any', 'manage', 'close'] as $action) {
+            $permissions[] = new PermissionDTO(
+                name: 'inventory.'.$action,
+                label: __('inventory::messages.permissions.'.$action),
+                group: __('inventory::messages.title'),
+                description: __('inventory::messages.permissions.'.$action.'_description'),
+                module: $this->moduleName(),
+            );
+        }
+
+        return $permissions;
+    }
+}
