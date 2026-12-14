@@ -7,6 +7,7 @@ namespace Modules\Inventory\Filament\Resources\InventoryLocationResource\Pages;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Modules\Inventory\Application\DTOs\LocationDataDTO;
 use Modules\Inventory\Application\Services\LocationServiceInterface;
 use Modules\Inventory\Domain\Exceptions\CatalogueNameTakenException;
@@ -28,6 +29,9 @@ final class CreateInventoryLocation extends CreateRecord
             $created = app(LocationServiceInterface::class)->create(new LocationDataDTO($this->text($data, 'name'), $this->text($data, 'description')));
         } catch (CatalogueNameTakenException) {
             throw ValidationException::withMessages(['data.name' => __('inventory::messages.catalogues.validation.name_taken')]);
+        } catch (InvalidArgumentException) {
+            // The field's rule refuses it first; a value that slips past it is still no 500
+            throw ValidationException::withMessages(['data.name' => __('inventory::messages.catalogues.validation.name_blank')]);
         }
 
         return InventoryLocationModel::query()->findOrFail($created->id);

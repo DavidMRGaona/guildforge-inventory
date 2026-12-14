@@ -9,12 +9,14 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use Modules\Inventory\Application\Authorization\InventoryPermissions;
+use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Filament\Resources\InventoryLocationResource;
 use Modules\Inventory\Filament\Resources\InventoryLocationResource\Pages\CreateInventoryLocation;
 use Modules\Inventory\Filament\Resources\InventoryLocationResource\Pages\EditInventoryLocation;
 use Modules\Inventory\Filament\Resources\InventoryLocationResource\Pages\ListInventoryLocations;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
+use Modules\Inventory\Tests\Support\RacingNamesLocationRepository;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -36,7 +38,8 @@ final class LocationResourceTest extends ModuleTestCase
         parent::setUp();
 
         $this->registerOnAdminPanel([InventoryLocationResource::class]);
-        $this->actingAsPanelAdmin();
+        // Writes with an account holding only `inventory.manage`, never the administrator
+        $this->actingAs($this->userWith(InventoryPermissions::MANAGE));
     }
 
     public function test_it_sits_in_the_catalogues_group_in_its_own_slot(): void
@@ -202,6 +205,89 @@ final class LocationResourceTest extends ModuleTestCase
 
         $this->assertSame(1, $second->refresh()->sort);
         $this->assertSame(2, $first->refresh()->sort);
+    }
+
+    public function test_a_name_of_unicode_spaces_only_is_refused_when_creating_and_editing(): void
+    {
+        $existing = $this->location('Almacén');
+
+        Livewire::test(CreateInventoryLocation::class)
+            ->fillForm(['name' => "\u{00A0}\u{2003}"])
+            ->call('create')
+            ->assertHasFormErrors(['name']);
+
+        Livewire::test(EditInventoryLocation::class, ['record' => $existing->getKey()])
+            ->fillForm(['name' => "\u{00A0}"])
+            ->call('save')
+            ->assertHasFormErrors(['name']);
+
+        $this->assertSame(1, InventoryLocationModel::query()->count());
+        $this->assertSame('Almacén', $existing->refresh()->name);
+    }
+
+    /**
+     * The service found the name free, but someone saved it meanwhile: the database refuses the
+     * second, and the form says the name is taken. Two names that differ only in capitals saved
+     * at the very same moment both get in: an accepted limit of the check
+     */
+    public function test_a_name_saved_meanwhile_by_someone_else_is_reported_on_the_field(): void
+    {
+        $this->app->bind(LocationRepositoryInterface::class, RacingNamesLocationRepository::class);
+        $taken = $this->location('Almacén');
+        $other = $this->location('Armario', sort: 2);
+
+        Livewire::test(CreateInventoryLocation::class)
+            ->fillForm(['name' => 'Almacén'])
+            ->call('create')
+            ->assertHasFormErrors(['name']);
+
+        Livewire::test(EditInventoryLocation::class, ['record' => $other->getKey()])
+            ->fillForm(['name' => 'Almacén'])
+            ->call('save')
+            ->assertHasFormErrors(['name']);
+
+        $this->assertSame(2, InventoryLocationModel::query()->count());
+        $this->assertSame('Almacén', $taken->refresh()->name);
+        $this->assertSame('Armario', $other->refresh()->name);
+    }
+
+    public function test_someone_who_only_sees_the_locations_cannot_reorder_or_delete_them(): void
+    {
+        $first = $this->location('Almacén', sort: 1);
+        $second = $this->location('Armario', sort: 2);
+        $this->actingAs($this->userWith(InventoryPermissions::VIEW_ANY));
+
+        $list = Livewire::test(ListInventoryLocations::class);
+        $page = $list->instance();
+        $this->assertInstanceOf(ListInventoryLocations::class, $page);
+        $this->assertFalse($page->getTable()->isReorderable());
+
+        try {
+            $list->call('reorderTable', [$second->getKey(), $first->getKey()]);
+        } catch (\Throwable) {
+            // Refused either way
+        }
+
+        try {
+            Livewire::test(ListInventoryLocations::class)
+                ->callAction(TestAction::make(DeleteAction::class)->table($first), data: ['confirmation' => true]);
+        } catch (\Throwable) {
+            // Refused either way
+        }
+
+        $this->assertSame(1, $first->refresh()->sort);
+        $this->assertSame(2, $second->refresh()->sort);
+        $this->assertModelExists($first);
+    }
+
+    public function test_a_searched_list_cannot_be_reordered(): void
+    {
+        $this->location('Local');
+
+        $page = Livewire::test(ListInventoryLocations::class)->set('tableSearch', 'loc')->instance();
+        $this->assertInstanceOf(ListInventoryLocations::class, $page);
+
+        $this->assertFalse($page->getTable()->isReorderable());
     }
 
     private function location(string $name, int $sort = 1, ?string $description = null): InventoryLocationModel

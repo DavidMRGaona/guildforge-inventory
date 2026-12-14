@@ -7,6 +7,7 @@ namespace Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Modules\Inventory\Application\DTOs\CategoryDataDTO;
 use Modules\Inventory\Application\Services\CategoryServiceInterface;
 use Modules\Inventory\Domain\Exceptions\CatalogueNameTakenException;
@@ -28,6 +29,9 @@ final class CreateInventoryCategory extends CreateRecord
             $created = app(CategoryServiceInterface::class)->create(new CategoryDataDTO($this->text($data, 'name')));
         } catch (CatalogueNameTakenException) {
             throw ValidationException::withMessages(['data.name' => __('inventory::messages.catalogues.validation.name_taken')]);
+        } catch (InvalidArgumentException) {
+            // The field's rule refuses it first; a value that slips past it is still no 500
+            throw ValidationException::withMessages(['data.name' => __('inventory::messages.catalogues.validation.name_blank')]);
         }
 
         return InventoryCategoryModel::query()->findOrFail($created->id);

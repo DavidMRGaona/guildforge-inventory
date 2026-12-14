@@ -31,9 +31,20 @@ final class CatalogueFields
             ->maxLength(CatalogueName::MAX_LENGTH)
             ->dehydrateStateUsing(static fn (mixed $state): string => CatalogueName::normalise(is_string($state) ? $state : ''))
             ->rule(static fn (?Model $record): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($isTaken, $record): void {
+                $typed = is_string($value) ? $value : '';
+
+                // As CatalogueName trims it: `required` only trims ASCII spaces, so a name of
+                // Unicode spaces alone (U+00A0…) gets here and is blank all the same. The length
+                // is left to maxLength()
+                if (CatalogueName::normalise($typed) === '') {
+                    $fail(self::text('validation.name_blank'));
+
+                    return;
+                }
+
                 $id = $record?->getKey();
 
-                if ($isTaken(is_string($value) ? $value : '', is_string($id) ? $id : null)) {
+                if ($isTaken($typed, is_string($id) ? $id : null)) {
                     $fail(self::text('validation.name_taken'));
                 }
             });

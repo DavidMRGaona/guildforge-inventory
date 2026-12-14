@@ -9,12 +9,14 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use Modules\Inventory\Application\Authorization\InventoryPermissions;
+use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
 use Modules\Inventory\Filament\Resources\InventoryCategoryResource;
 use Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages\CreateInventoryCategory;
 use Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages\EditInventoryCategory;
 use Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages\ListInventoryCategories;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
+use Modules\Inventory\Tests\Support\RacingNamesCategoryRepository;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -36,7 +38,8 @@ final class CategoryResourceTest extends ModuleTestCase
         parent::setUp();
 
         $this->registerOnAdminPanel([InventoryCategoryResource::class]);
-        $this->actingAsPanelAdmin();
+        // Writes with an account holding only `inventory.manage`, never the administrator
+        $this->actingAs($this->userWith(InventoryPermissions::MANAGE));
     }
 
     public function test_it_sits_in_the_catalogues_group_in_its_own_slot(): void
@@ -220,6 +223,79 @@ final class CategoryResourceTest extends ModuleTestCase
         $this->assertInstanceOf(ListInventoryCategories::class, $page);
 
         $this->assertFalse($page->getTable()->isReorderable());
+    }
+
+    public function test_a_name_of_unicode_spaces_only_is_refused_when_creating_and_editing(): void
+    {
+        $existing = $this->category('Mobiliario');
+
+        Livewire::test(CreateInventoryCategory::class)
+            ->fillForm(['name' => "\u{00A0}\u{2003}"])
+            ->call('create')
+            ->assertHasFormErrors(['name']);
+
+        Livewire::test(EditInventoryCategory::class, ['record' => $existing->getKey()])
+            ->fillForm(['name' => "\u{00A0}"])
+            ->call('save')
+            ->assertHasFormErrors(['name']);
+
+        $this->assertSame(1, InventoryCategoryModel::query()->count());
+        $this->assertSame('Mobiliario', $existing->refresh()->name);
+    }
+
+    /**
+     * The service found the name free, but someone saved it meanwhile: the database refuses the
+     * second, and the form says the name is taken. Two names that differ only in capitals saved
+     * at the very same moment both get in: an accepted limit of the check
+     */
+    public function test_a_name_saved_meanwhile_by_someone_else_is_reported_on_the_field(): void
+    {
+        $this->app->bind(CategoryRepositoryInterface::class, RacingNamesCategoryRepository::class);
+        $taken = $this->category('Mobiliario');
+        $other = $this->category('Libros y manuales', sort: 2);
+
+        Livewire::test(CreateInventoryCategory::class)
+            ->fillForm(['name' => 'Mobiliario'])
+            ->call('create')
+            ->assertHasFormErrors(['name']);
+
+        Livewire::test(EditInventoryCategory::class, ['record' => $other->getKey()])
+            ->fillForm(['name' => 'Mobiliario'])
+            ->call('save')
+            ->assertHasFormErrors(['name']);
+
+        $this->assertSame(2, InventoryCategoryModel::query()->count());
+        $this->assertSame('Mobiliario', $taken->refresh()->name);
+        $this->assertSame('Libros y manuales', $other->refresh()->name);
+    }
+
+    public function test_someone_who_only_sees_the_categories_cannot_reorder_or_delete_them(): void
+    {
+        $first = $this->category('Mobiliario', sort: 1);
+        $second = $this->category('Libros y manuales', sort: 2);
+        $this->actingAs($this->userWith(InventoryPermissions::VIEW_ANY));
+
+        $list = Livewire::test(ListInventoryCategories::class);
+        $page = $list->instance();
+        $this->assertInstanceOf(ListInventoryCategories::class, $page);
+        $this->assertFalse($page->getTable()->isReorderable());
+
+        try {
+            $list->call('reorderTable', [$second->getKey(), $first->getKey()]);
+        } catch (\Throwable) {
+            // Refused either way
+        }
+
+        try {
+            Livewire::test(ListInventoryCategories::class)
+                ->callAction(TestAction::make(DeleteAction::class)->table($first), data: ['confirmation' => true]);
+        } catch (\Throwable) {
+            // Refused either way
+        }
+
+        $this->assertSame(1, $first->refresh()->sort);
+        $this->assertSame(2, $second->refresh()->sort);
+        $this->assertModelExists($first);
     }
 
     private function category(string $name, int $sort = 1): InventoryCategoryModel

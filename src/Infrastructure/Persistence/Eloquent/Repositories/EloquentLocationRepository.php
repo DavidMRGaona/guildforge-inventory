@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories;
 
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Modules\Inventory\Domain\Entities\Location;
+use Modules\Inventory\Domain\Exceptions\CatalogueNameTakenException;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
@@ -27,11 +30,25 @@ final readonly class EloquentLocationRepository implements LocationRepositoryInt
         );
     }
 
+    /**
+     * The service checks the name first, ignoring capitals. Someone saving the very same name
+     * meanwhile is stopped by the unique index and reported as a taken name; two names that
+     * differ only in capitals saved at the same moment both get in, an accepted limit.
+     *
+     * @throws CatalogueNameTakenException
+     */
     public function save(Location $location): void
     {
         // The id is the entity's, not one HasUuids would make up: it is not fillable, so it is set apart
         $model = InventoryLocationModel::query()->find($location->id) ?? (new InventoryLocationModel)->forceFill(['id' => $location->id]);
-        $model->fill(['name' => $location->name->value, 'description' => $location->description, 'sort' => $location->sort])->save();
+        $model->fill(['name' => $location->name->value, 'description' => $location->description, 'sort' => $location->sort]);
+
+        try {
+            // In a savepoint, so the refused insert never aborts a surrounding transaction (PostgreSQL)
+            DB::transaction(static fn (): bool => $model->save());
+        } catch (UniqueConstraintViolationException) {
+            throw CatalogueNameTakenException::forName($location->name->value);
+        }
     }
 
     public function delete(string $id): void

@@ -20,6 +20,7 @@ return [
             'updated_at' => 'Last changed',
         ],
         'validation' => [
+            'name_blank' => 'Type a name.',
             'name_taken' => 'Another one already has this name.',
         ],
         'delete' => [
