@@ -1,0 +1,7 @@
+# Inventario
+
+Inventario de los bienes de la asociación para la plataforma GuildForge: registro de bienes, historial de movimientos, cierre anual que se aprueba en asamblea, exportación e importación desde hoja de cálculo.
+
+Ayuda a cumplir la obligación de efectuar un inventario de sus bienes del artículo 14.1 de la Ley Orgánica 1/2002, reguladora del Derecho de Asociación.
+
+En desarrollo: el trabajo se sigue en las issues de este repositorio.
