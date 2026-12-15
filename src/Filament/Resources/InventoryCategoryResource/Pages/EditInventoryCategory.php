@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages;
 
+use App\Filament\Concerns\HasKnowledgeGuideAction;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -17,6 +18,8 @@ use Modules\Inventory\Filament\Resources\InventoryCategoryResource;
 
 final class EditInventoryCategory extends EditRecord
 {
+    use HasKnowledgeGuideAction;
+
     protected static string $resource = InventoryCategoryResource::class;
 
     /**
@@ -24,7 +27,7 @@ final class EditInventoryCategory extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        return [InventoryCategoryResource::deleteAction(DeleteAction::make())];
+        return array_filter([InventoryCategoryResource::deleteAction(DeleteAction::make()), $this->knowledgeGuideAction('inventory.panel.overview')]);
     }
 
     /**

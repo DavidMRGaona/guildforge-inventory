@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
+use App\Filament\Concerns\HasKnowledgeGuideAction;
 use App\Http\Middleware\AllowCameraOnThisPage;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -18,6 +19,7 @@ use Modules\Inventory\Filament\Support\ItemMovementActions;
 
 final class EditInventoryItem extends EditRecord
 {
+    use HasKnowledgeGuideAction;
     use LooksUpBarcodes;
     use SavesThroughItemService;
 
@@ -33,7 +35,7 @@ final class EditInventoryItem extends EditRecord
      */
     protected function getHeaderActions(): array
     {
-        return [
+        return array_filter([
             ItemMovementActions::history(),
             ActionGroup::make([
                 ItemMovementActions::retire(),
@@ -45,7 +47,8 @@ final class EditInventoryItem extends EditRecord
                 ->color('gray')
                 ->button(),
             InventoryItemResource::deleteAction(DeleteAction::make()),
-        ];
+            $this->knowledgeGuideAction('inventory.panel.items'),
+        ]);
     }
 
     /**

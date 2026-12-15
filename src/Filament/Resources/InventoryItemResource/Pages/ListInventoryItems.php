@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
+use App\Filament\Concerns\HasKnowledgeGuideAction;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
@@ -15,6 +16,8 @@ use Modules\Inventory\Filament\Support\ExportActions;
 
 final class ListInventoryItems extends ListRecords
 {
+    use HasKnowledgeGuideAction;
+
     protected static string $resource = InventoryItemResource::class;
 
     /**
@@ -48,6 +51,11 @@ final class ListInventoryItems extends ListRecords
      */
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make(), ImportItemsAction::make(), ExportActions::inventory()];
+        return array_filter([
+            CreateAction::make(),
+            ImportItemsAction::make(),
+            ExportActions::inventory(),
+            $this->knowledgeGuideAction('inventory.panel.items'),
+        ]);
     }
 }
