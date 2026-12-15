@@ -110,6 +110,7 @@ final class InventoryLocationResource extends BaseResource
             static function (string $id): void {
                 app(LocationServiceInterface::class)->delete($id);
             },
+            static fn (string $id): bool => app(LocationServiceInterface::class)->isInUse($id),
         );
     }
 

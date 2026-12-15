@@ -6,15 +6,15 @@ namespace Modules\Inventory\Filament\Support;
 
 use Closure;
 use Filament\Actions\DeleteAction;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryInUseException;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
 
 /**
  * What the categories and the locations share in the panel: the name field, the last change
- * column and the deletion with its confirmation box.
+ * column and the deletion, refused while any item uses the entry.
  */
 final class CatalogueFields
 {
@@ -60,25 +60,26 @@ final class CatalogueFields
     }
 
     /**
-     * Deleting cannot be undone: a dialog with a box to tick, and the service does it
+     * Deleting cannot be undone: a dialog with a box to tick, and the service does it. Hidden
+     * while any item uses the entry; the service checks again, so an item added meanwhile only
+     * gets the refusal notice, never an error
      *
      * @param  Closure(string): void  $delete  the service's deletion, given the record's id
+     * @param  Closure(string): bool  $isInUse  the service's check, given the record's id
      */
-    public static function deleteAction(DeleteAction $action, string $description, Closure $delete): DeleteAction
+    public static function deleteAction(DeleteAction $action, string $description, Closure $delete, Closure $isInUse): DeleteAction
     {
-        return $action
-            ->modalDescription($description)
-            ->schema([
-                Checkbox::make('confirmation')
-                    ->label(self::text('delete.confirmation'))
-                    ->accepted()
-                    ->required(),
-            ])
-            ->using(static function (Model $record) use ($delete): bool {
-                $delete((string) $record->getKey());
+        return ConfirmedDeletion::configure($action, $description, static function (string $id) use ($delete): bool {
+            try {
+                $delete($id);
+            } catch (CatalogueEntryInUseException) {
+                return false;
+            }
 
-                return true;
-            });
+            return true;
+        })
+            ->hidden(static fn (Model $record): bool => $isInUse((string) $record->getKey()))
+            ->failureNotificationTitle(self::text('delete.in_use'));
     }
 
     private static function text(string $key): string

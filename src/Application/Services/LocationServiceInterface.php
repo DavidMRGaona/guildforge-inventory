@@ -7,6 +7,7 @@ namespace Modules\Inventory\Application\Services;
 use InvalidArgumentException;
 use Modules\Inventory\Application\DTOs\LocationDataDTO;
 use Modules\Inventory\Domain\Entities\Location;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryInUseException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Exceptions\CatalogueNameTakenException;
 
@@ -31,9 +32,17 @@ interface LocationServiceInterface
     public function update(string $id, LocationDataDTO $data): Location;
 
     /**
+     * Refused while any item, retired ones included, uses it
+     *
      * @throws CatalogueEntryNotFoundException
+     * @throws CatalogueEntryInUseException
      */
     public function delete(string $id): void;
+
+    /**
+     * Whether any item, retired ones included, uses the location: it cannot be deleted then
+     */
+    public function isInUse(string $id): bool;
 
     /**
      * Whether a location other than $exceptId already has this name, ignoring capitals and

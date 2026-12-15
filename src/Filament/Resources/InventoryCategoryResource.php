@@ -96,6 +96,7 @@ final class InventoryCategoryResource extends BaseResource
             static function (string $id): void {
                 app(CategoryServiceInterface::class)->delete($id);
             },
+            static fn (string $id): bool => app(CategoryServiceInterface::class)->isInUse($id),
         );
     }
 

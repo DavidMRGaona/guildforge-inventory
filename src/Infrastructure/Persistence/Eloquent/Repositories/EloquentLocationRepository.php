@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Modules\Inventory\Domain\Entities\Location;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryInUseException;
 use Modules\Inventory\Domain\Exceptions\CatalogueNameTakenException;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
@@ -51,9 +53,24 @@ final readonly class EloquentLocationRepository implements LocationRepositoryInt
         }
     }
 
+    /**
+     * The service checks first that no item uses it; an item added meanwhile is stopped by the
+     * foreign key and reported the same way
+     *
+     * @throws CatalogueEntryInUseException
+     */
     public function delete(string $id): void
     {
-        InventoryLocationModel::query()->whereKey($id)->delete();
+        try {
+            // In a savepoint, so the refused delete never aborts a surrounding transaction (PostgreSQL)
+            DB::transaction(static fn (): mixed => InventoryLocationModel::query()->whereKey($id)->delete());
+        } catch (QueryException $e) {
+            if (! str_starts_with((string) $e->getCode(), '23')) {
+                throw $e;
+            }
+
+            throw CatalogueEntryInUseException::withId($id);
+        }
     }
 
     /**

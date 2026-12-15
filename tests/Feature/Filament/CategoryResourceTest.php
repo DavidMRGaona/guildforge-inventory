@@ -16,6 +16,7 @@ use Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages\EditInv
 use Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages\ListInventoryCategories;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
+use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\RacingNamesCategoryRepository;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
@@ -27,6 +28,7 @@ use Tests\Support\Modules\ModuleTestCase;
 final class CategoryResourceTest extends ModuleTestCase
 {
     use ActsWithInventoryPermissions;
+    use CreatesInventoryItems;
     use InteractsWithModulePanel;
 
     protected ?string $moduleName = 'inventory';
@@ -296,6 +298,32 @@ final class CategoryResourceTest extends ModuleTestCase
         $this->assertSame(1, $first->refresh()->sort);
         $this->assertSame(2, $second->refresh()->sort);
         $this->assertModelExists($first);
+    }
+
+    /**
+     * An item uses it, even a retired one: deleting is offered neither in the list nor on the
+     * edit page, and the service refuses it all the same
+     */
+    public function test_a_category_in_use_offers_no_deletion(): void
+    {
+        $category = $this->category('Mobiliario');
+        $unused = $this->category('Libros y manuales', sort: 2);
+        $this->anItem(['category_id' => $category->id, 'quantity' => 0]);
+
+        $list = Livewire::test(ListInventoryCategories::class);
+        $page = $list->instance();
+        $this->assertInstanceOf(ListInventoryCategories::class, $page);
+        $delete = $page->getTable()->getAction('delete');
+        $this->assertInstanceOf(DeleteAction::class, $delete);
+        $this->assertTrue($delete->record($category)->isHidden());
+        $this->assertFalse($delete->record($unused)->isHidden());
+
+        Livewire::test(EditInventoryCategory::class, ['record' => $category->getKey()])
+            ->assertActionHidden(DeleteAction::class);
+        Livewire::test(EditInventoryCategory::class, ['record' => $unused->getKey()])
+            ->assertActionVisible(DeleteAction::class);
+
+        $this->assertModelExists($category);
     }
 
     private function category(string $name, int $sort = 1): InventoryCategoryModel

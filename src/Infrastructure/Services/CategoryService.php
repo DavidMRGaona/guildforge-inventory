@@ -9,15 +9,18 @@ use InvalidArgumentException;
 use Modules\Inventory\Application\DTOs\CategoryDataDTO;
 use Modules\Inventory\Application\Services\CategoryServiceInterface;
 use Modules\Inventory\Domain\Entities\Category;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryInUseException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Exceptions\CatalogueNameTakenException;
 use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
 
 final readonly class CategoryService implements CategoryServiceInterface
 {
     public function __construct(
         private CategoryRepositoryInterface $categories,
+        private ItemRepositoryInterface $items,
     ) {}
 
     public function create(CategoryDataDTO $data): Category
@@ -41,7 +44,18 @@ final readonly class CategoryService implements CategoryServiceInterface
     public function delete(string $id): void
     {
         $this->find($id);
+
+        // Retired items count too: their history still names it
+        if ($this->isInUse($id)) {
+            throw CatalogueEntryInUseException::withId($id);
+        }
+
         $this->categories->delete($id);
+    }
+
+    public function isInUse(string $id): bool
+    {
+        return $this->items->anyInCategory($id);
     }
 
     public function isNameTaken(string $name, ?string $exceptId = null): bool
