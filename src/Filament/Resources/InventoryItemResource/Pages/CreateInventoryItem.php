@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
+use App\Http\Middleware\AllowCameraOnThisPage;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
@@ -14,12 +15,17 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemMo
 
 final class CreateInventoryItem extends CreateRecord
 {
+    use LooksUpBarcodes;
     use SavesThroughItemService;
 
     protected static string $resource = InventoryItemResource::class;
 
+    /** «Escanear» reads the barcode with the camera: open on this page only */
+    protected static string|array $routeMiddleware = [AllowCameraOnThisPage::class];
+
     /**
-     * Through the service, which records the acquisition in the same transaction
+     * Through the service, which records the acquisition in the same transaction; with the
+     * book's cover when a book filled the form
      *
      * @param  array<string, mixed>  $data
      */
@@ -28,11 +34,21 @@ final class CreateInventoryItem extends CreateRecord
         $actor = auth()->id();
 
         /** @var InventoryItem $item */
-        $item = $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->create(
+        $item = $this->saveWithBarcodeData($data, fn (array $data): InventoryItem => $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->create(
             ItemFormData::newItem($data),
             is_string($actor) ? $actor : null,
-        ));
+        )));
 
         return InventoryItemModel::query()->findOrFail($item->id);
+    }
+
+    protected function mayLookUpBarcodes(): bool
+    {
+        return InventoryItemResource::canCreate();
+    }
+
+    protected function barcodeLookupExceptItemId(): null
+    {
+        return null;
     }
 }

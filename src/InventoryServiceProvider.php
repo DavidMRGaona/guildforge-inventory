@@ -7,6 +7,8 @@ namespace Modules\Inventory;
 use App\Application\Media\Contracts\MediaUsageSourceInterface;
 use App\Application\Modules\DTOs\PermissionDTO;
 use App\Modules\ModuleServiceProvider;
+use Modules\Inventory\Application\Services\BarcodeLookupInterface;
+use Modules\Inventory\Application\Services\BookCatalogueInterface;
 use Modules\Inventory\Application\Services\CategoryServiceInterface;
 use Modules\Inventory\Application\Services\ClosingServiceInterface;
 use Modules\Inventory\Application\Services\ItemImportServiceInterface;
@@ -27,6 +29,8 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentC
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentItemRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentLocationRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentMovementRepository;
+use Modules\Inventory\Infrastructure\Services\Barcode\BarcodeLookup;
+use Modules\Inventory\Infrastructure\Services\Barcode\OpenLibraryBookCatalogue;
 use Modules\Inventory\Infrastructure\Services\CategoryService;
 use Modules\Inventory\Infrastructure\Services\ClosingService;
 use Modules\Inventory\Infrastructure\Services\Import\ItemImportService;
@@ -62,6 +66,8 @@ final class InventoryServiceProvider extends ModuleServiceProvider
         $this->app->bind(MovementRepositoryInterface::class, EloquentMovementRepository::class);
         $this->app->bind(ItemServiceInterface::class, ItemService::class);
         $this->app->bind(ItemImportServiceInterface::class, ItemImportService::class);
+        $this->app->bind(BookCatalogueInterface::class, OpenLibraryBookCatalogue::class);
+        $this->app->bind(BarcodeLookupInterface::class, BarcodeLookup::class);
         // Per request: the dialog reads the same upload several times in one request
         $this->app->scoped(ItemImportSpreadsheet::class);
         $this->app->bind(ClosingRepositoryInterface::class, EloquentClosingRepository::class);

@@ -26,6 +26,7 @@ trait WritesImportFiles
         return [
             'Nombre', 'Descripción', 'Categoría', 'Ubicación', 'Cantidad', 'Estado', 'Forma de adquisición',
             'Fecha de adquisición', 'Valor por unidad', 'Justificante', 'Valor contable', 'Cargas', 'Notas',
+            'Código de barras',
         ];
     }
 
@@ -51,6 +52,7 @@ trait WritesImportFiles
             'Valor contable' => '',
             'Cargas' => '',
             'Notas' => '',
+            'Código de barras' => '',
             ...$cells,
         ];
     }

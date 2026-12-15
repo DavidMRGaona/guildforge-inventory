@@ -6,7 +6,8 @@ namespace Modules\Inventory\Domain\Enums;
 
 /**
  * The columns of a file to import, one per field of an item, in the template's order. The
- * photo is not among them: it is added later, item by item.
+ * photo is not among them: it is added later, item by item. The barcode comes last, so files
+ * made before it was added keep their order.
  */
 enum ImportColumn: string
 {
@@ -23,6 +24,7 @@ enum ImportColumn: string
     case BookValue = 'book_value';
     case Encumbrances = 'encumbrances';
     case Notes = 'notes';
+    case Barcode = 'barcode';
 
     /**
      * Whether a file must have it: without it no item could be added

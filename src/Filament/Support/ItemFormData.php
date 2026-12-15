@@ -33,6 +33,7 @@ final class ItemFormData
             encumbrances: self::text($data, 'encumbrances'),
             notes: self::text($data, 'notes'),
             imagePublicId: self::text($data, 'image_public_id'),
+            barcode: self::text($data, 'barcode'),
         );
     }
 

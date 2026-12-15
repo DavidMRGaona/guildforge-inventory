@@ -6,7 +6,8 @@ namespace Modules\Inventory\Application\DTOs;
 
 /**
  * The fields of an item that may be corrected, as the panel form sends them: dates as
- * "Y-m-d", amounts as decimal strings with a point ("12.50"), choices by their value. Location
+ * "Y-m-d", amounts as decimal strings with a point ("12.50"), choices by their value, the barcode
+ * as typed or read (Barcode normalises it). Location
  * and quantities are not here: only movements change them.
  */
 final readonly class ItemDetailsDTO
@@ -24,5 +25,6 @@ final readonly class ItemDetailsDTO
         public ?string $encumbrances,
         public ?string $notes,
         public ?string $imagePublicId,
+        public ?string $barcode = null,
     ) {}
 }

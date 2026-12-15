@@ -12,6 +12,7 @@ use App\Filament\Support\PanelNavigationGroup;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -22,6 +23,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
@@ -38,12 +40,14 @@ use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Exceptions\ItemInClosingException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
+use Modules\Inventory\Domain\ValueObjects\Barcode;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Filament\Media\InventoryItemPhotoMediaSource;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\CreateInventoryItem;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInventoryItem;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\ListInventoryItems;
+use Modules\Inventory\Filament\Support\BarcodeScannerAsset;
 use Modules\Inventory\Filament\Support\ConfirmedDeletion;
 use Modules\Inventory\Filament\Support\ItemFormData;
 use Modules\Inventory\Filament\Support\ItemMovementActions;
@@ -105,10 +109,20 @@ final class InventoryItemResource extends BaseResource
 
     public static function form(Schema $schema): Schema
     {
+        /** @var view-string $scanner */
+        $scanner = BarcodeScannerAsset::VIEW;
+
         return $schema->components([
             Section::make(self::text('sections.item'))
                 ->columns(2)
                 ->schema([
+                    self::barcodeInput(),
+
+                    // The scanner's script and texts, with the form: on its two pages only
+                    View::make($scanner)
+                        ->viewData(BarcodeScannerAsset::viewData())
+                        ->columnSpanFull(),
+
                     TextInput::make('name')
                         ->label(self::text('fields.name'))
                         ->required()
@@ -217,7 +231,9 @@ final class InventoryItemResource extends BaseResource
                             static fn (TemporaryUploadedFile $file): string => Str::uuid()->toString().'.'.(self::PHOTO_TYPES[$file->getMimeType()] ?? 'jpg')
                         )
                         ->maxSize(5120)
-                        ->nullable()),
+                        ->nullable(),
+                        // The photo «Código de barras» copied from another item: the same stored file, shared
+                        storedPaths: static fn (mixed $livewire = null): array => self::copiedPhotos($livewire)),
 
                     Textarea::make('notes')
                         ->label(self::text('fields.notes'))
@@ -389,6 +405,61 @@ final class InventoryItemResource extends BaseResource
     public static function text(string $key, array $replace = []): string
     {
         return (string) __('inventory::messages.items.'.$key, $replace);
+    }
+
+    /**
+     * «Código de barras»: typed (a USB or Bluetooth reader types it too, ending with Enter, which
+     * only leaves the field instead of saving) or read with the camera through «Escanear». Either
+     * way the page looks it up on the server (LooksUpBarcodes). The scanner is a script of the
+     * module, loaded with the form and so on these two pages only; without it, or without a
+     * camera, the field still takes the code typed.
+     */
+    private static function barcodeInput(): TextInput
+    {
+        return TextInput::make('barcode')
+            ->label(self::text('fields.barcode'))
+            ->helperText(self::text('helpers.barcode'))
+            ->maxLength(Barcode::MAX_TYPED_LENGTH)
+            ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
+                if (is_string($value) && trim($value) !== '' && ! Barcode::tryFrom($value) instanceof Barcode) {
+                    $fail(self::text('validation.barcode'));
+                }
+            })
+            ->live(onBlur: true)
+            ->afterStateUpdated(static function (mixed $state, mixed $livewire): void {
+                if ($livewire instanceof CreateInventoryItem || $livewire instanceof EditInventoryItem) {
+                    $livewire->barcodeTyped($state);
+                }
+            })
+            ->extraInputAttributes([
+                'autocomplete' => 'off',
+                'enterkeyhint' => 'search',
+                'x-on:keydown.enter.prevent' => '$event.target.blur()',
+            ])
+            ->suffixAction(
+                Action::make('scanBarcode')
+                    ->label(self::text('barcode.scan'))
+                    ->tooltip(self::text('barcode.scan'))
+                    ->icon('heroicon-o-camera')
+                    // In the browser: the scanner answers with the code, then the page looks it up
+                    ->alpineClickHandler(BarcodeScannerAsset::clickHandler())
+            )
+            ->columnSpanFull();
+    }
+
+    /**
+     * The photo the page copied from another item with the same barcode, which the field accepts
+     * as it accepts the record's own: set by the server only (LooksUpBarcodes)
+     *
+     * @return list<string>
+     */
+    private static function copiedPhotos(mixed $livewire): array
+    {
+        $copied = $livewire instanceof CreateInventoryItem || $livewire instanceof EditInventoryItem
+            ? $livewire->copiedBarcodePhoto
+            : null;
+
+        return is_string($copied) && $copied !== '' ? [$copied] : [];
     }
 
     /**
