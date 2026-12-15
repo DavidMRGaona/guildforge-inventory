@@ -61,7 +61,7 @@ final class ClosingResourceTest extends ModuleTestCase
         $this->assertSame('Cierres del inventario', InventoryClosingResource::getNavigationLabel());
         $this->assertSame('cierre del inventario', InventoryClosingResource::getModelLabel());
         $this->assertSame('cierres-del-inventario', InventoryClosingResource::getSlug());
-        $this->assertSame(['index', 'view'], array_keys(InventoryClosingResource::getPages()));
+        $this->assertSame(['index', 'view', 'print'], array_keys(InventoryClosingResource::getPages()));
     }
 
     public function test_without_permissions_the_closings_stay_out_of_reach(): void

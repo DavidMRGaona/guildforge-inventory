@@ -368,6 +368,32 @@ return [
             'not_found' => 'Este cierre ya no existe: puede que otra persona lo haya reabierto.',
             'not_saved' => 'No se ha guardado: revisa los datos.',
         ],
+        'print' => [
+            'title' => 'Inventario «:label»',
+            'heading' => 'Inventario de bienes «:label»',
+            'hint' => 'Imprime esta hoja o guárdala como PDF desde el navegador.',
+            'actions' => 'Acciones de la hoja',
+            'back' => 'Volver al cierre',
+            'print' => 'Imprimir',
+            'columns' => [
+                'item' => 'Bien',
+                'location' => 'Ubicación',
+                'units' => 'Unidades',
+                'unit_value' => 'Valor por unidad',
+                'value' => 'Valor total',
+            ],
+            'unvalued' => '{0} Todos los bienes tienen valor.|{1} :count bien sin valorar: no suma en el total.|[2,*] :count bienes sin valorar: no suman en el total.',
+            'signatures' => 'Firmas',
+            'secretary' => 'Firma de la secretaría',
+            'president' => 'Vº Bº de la presidencia',
+            'signature' => 'Nombre, firma y fecha',
+            'thousands' => '.',
+            'impersonating' => 'Estás impersonando a :name (:mode): esta hoja muestra lo que ve esa cuenta. El aviso no sale al imprimir.',
+            'impersonation_modes' => [
+                'read_only' => 'Solo mirar',
+                'simulate' => 'Ejecutar y deshacer',
+            ],
+        ],
     ],
 
     'import' => [
@@ -459,6 +485,33 @@ return [
             'template_failed_title' => 'No se ha podido crear la plantilla',
             'template_failed_body' => 'Vuelve a intentarlo dentro de un rato.',
         ],
+    ],
+
+    'export' => [
+        'columns' => [
+            'name' => 'Nombre',
+            'description' => 'Descripción',
+            'category' => 'Categoría',
+            'location' => 'Ubicación',
+            'units' => 'Unidades',
+            'condition' => 'Estado',
+            'acquisition_type' => 'Forma de adquisición',
+            'acquired_on' => 'Fecha de adquisición',
+            'unit_value' => 'Valor por unidad (€)',
+            'total_value' => 'Valor total (€)',
+            'voucher_reference' => 'Justificante',
+            'book_value' => 'Valor contable (€)',
+            'encumbrances' => 'Cargas',
+        ],
+        'sheet' => 'Inventario',
+        'out_of_range' => 'Fuera de rango',
+        'actions' => [
+            'group' => 'Exportar',
+            'xlsx' => 'Excel (.xlsx)',
+            'csv' => 'CSV (.csv)',
+            'print' => 'Imprimir',
+        ],
+        'failed' => 'No se ha podido generar el archivo: inténtalo de nuevo.',
     ],
 
     'media' => [
