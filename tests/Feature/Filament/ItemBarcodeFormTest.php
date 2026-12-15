@@ -1,0 +1,421 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Inventory\Tests\Feature\Filament;
+
+use App\Application\Media\Services\MediaFileReleaserInterface;
+use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Mockery\MockInterface;
+use Modules\Inventory\Application\Authorization\InventoryPermissions;
+use Modules\Inventory\Application\Services\BarcodeLookupInterface;
+use Modules\Inventory\Application\Services\ItemServiceInterface;
+use Modules\Inventory\Filament\Resources\InventoryItemResource;
+use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\CreateInventoryItem;
+use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInventoryItem;
+use Modules\Inventory\Filament\Support\BarcodeScannerAsset;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
+use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
+use Modules\Inventory\Tests\Support\CreatesInventoryItems;
+use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
+use Tests\Support\Filament\AdminPanel;
+use Tests\Support\Modules\InteractsWithModulePanel;
+use Tests\Support\Modules\ModuleTestCase;
+
+/**
+ * «Código de barras» on the item form: read with the camera or typed, it offers what an item
+ * with the same code holds or what Open Library says of a book; everything stays editable and a
+ * failure never stops the item from being added. The camera is open on these two pages only.
+ */
+final class ItemBarcodeFormTest extends ModuleTestCase
+{
+    use ActsWithInventoryPermissions;
+    use CreatesInventoryItems;
+    use InteractsWithModulePanel;
+
+    protected ?string $moduleName = 'inventory';
+
+    protected bool $autoEnableModule = true;
+
+    private const string CLOSED = 'camera=(), microphone=(), geolocation=(self)';
+
+    private const string OPEN = 'camera=(self), microphone=(), geolocation=(self)';
+
+    private const string ISBN = '9788445071793';
+
+    private InventoryCategoryModel $category;
+
+    private InventoryLocationModel $location;
+
+    private UserModel $manager;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->registerOnAdminPanel([InventoryItemResource::class]);
+        Http::preventStrayRequests();
+        Storage::fake('images');
+        $this->travelTo('2026-12-15 10:00:00');
+        $this->category = $this->aCategory();
+        $this->location = $this->aLocation();
+        $this->manager = $this->userWith(InventoryPermissions::MANAGE);
+        $this->actingAs($this->manager);
+    }
+
+    public function test_the_camera_opens_on_the_create_and_edit_pages_only(): void
+    {
+        $this->registerWithPanelMiddleware();
+        $item = $this->anItem();
+
+        $this->get(InventoryItemResource::getUrl('create'))
+            ->assertOk()
+            ->assertHeader('Permissions-Policy', self::OPEN);
+        $this->get(InventoryItemResource::getUrl('edit', ['record' => $item]))
+            ->assertOk()
+            ->assertHeader('Permissions-Policy', self::OPEN);
+        $this->get(InventoryItemResource::getUrl('index'))
+            ->assertOk()
+            ->assertHeader('Permissions-Policy', self::CLOSED);
+    }
+
+    public function test_the_scanner_script_loads_on_the_create_and_edit_pages_only(): void
+    {
+        $this->registerWithPanelMiddleware();
+        $item = $this->anItem();
+        $manifest = public_path('build/modules/inventory/manifest.json');
+        $hadManifest = is_file($manifest);
+        $previous = $hadManifest ? (string) file_get_contents($manifest) : null;
+
+        try {
+            @mkdir(dirname($manifest), 0777, true);
+            file_put_contents($manifest, (string) json_encode([
+                BarcodeScannerAsset::ENTRY => ['file' => 'assets/Bx7"q<1.js', 'isEntry' => true],
+            ]));
+            $script = '<script type="module" src="/build/modules/inventory/assets/Bx7&quot;q&lt;1.js"></script>';
+
+            $this->get(InventoryItemResource::getUrl('create'))->assertOk()->assertSee($script, escape: false);
+            $this->get(InventoryItemResource::getUrl('edit', ['record' => $item]))->assertOk()->assertSee($script, escape: false);
+            $this->get(InventoryItemResource::getUrl('index'))->assertOk()->assertDontSee('/build/modules/inventory/', escape: false);
+        } finally {
+            $hadManifest ? file_put_contents($manifest, (string) $previous) : @unlink($manifest);
+        }
+    }
+
+    public function test_without_a_built_scanner_the_field_still_works(): void
+    {
+        $this->registerWithPanelMiddleware();
+        $manifest = public_path('build/modules/inventory/manifest.json');
+        $this->assertFalse(is_file($manifest) && str_contains((string) file_get_contents($manifest), BarcodeScannerAsset::ENTRY), 'This test needs no built scanner');
+
+        $this->get(InventoryItemResource::getUrl('create'))
+            ->assertOk()
+            ->assertSee('data-inventory-barcode-scanner', escape: false)
+            ->assertDontSee('/build/modules/inventory/', escape: false);
+        $this->assertNull(BarcodeScannerAsset::url());
+    }
+
+    public function test_a_typed_code_is_kept_in_its_normal_form(): void
+    {
+        Http::fake(['https://openlibrary.org/*' => Http::response([])]);
+
+        $this->createForm()
+            ->set('data.barcode', '0-306-40615-2')
+            ->assertSet('data.barcode', '9780306406157')
+            ->assertNotified(InventoryItemResource::text('barcode.not_found_title'))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('9780306406157', InventoryItemModel::query()->sole()->barcode);
+    }
+
+    public function test_a_malformed_code_is_a_field_error_and_saves_nothing(): void
+    {
+        Http::fake();
+
+        $this->createForm()
+            ->set('data.barcode', '9788445071794')
+            ->assertHasErrors(['data.barcode'])
+            ->call('create')
+            ->assertHasFormErrors(['barcode']);
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_the_data_of_an_item_with_the_same_code_is_offered_and_copied_with_its_photo(): void
+    {
+        Http::fake();
+        $other = $this->aCategory('Libros', 2);
+        $this->anItem([
+            'name' => 'Manual del jugador',
+            'description' => 'Tapa dura',
+            'category_id' => $other->id,
+            'barcode' => self::ISBN,
+            'image_public_id' => 'inventory/items/2026/06/manual.jpg',
+        ]);
+
+        $form = Livewire::test(CreateInventoryItem::class)
+            ->call('lookUpBarcode', '978-84-450-7179-3')
+            ->assertSet('data.barcode', self::ISBN)
+            ->assertActionMounted('fillFromBarcode')
+            ->call('callMountedAction')
+            ->assertFormSet(['name' => 'Manual del jugador', 'description' => 'Tapa dura', 'category_id' => $other->id]);
+
+        $form->fillForm(['location_id' => $this->location->id, 'initial_quantity' => 1])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $copy = InventoryItemModel::query()->latest('id')->firstOrFail();
+        $this->assertSame('Manual del jugador', $copy->name);
+        $this->assertSame(self::ISBN, $copy->barcode);
+        $this->assertSame('inventory/items/2026/06/manual.jpg', $copy->image_public_id);
+        Http::assertNothingSent();
+        $this->assertSame([], Storage::disk('images')->allFiles());
+    }
+
+    public function test_declining_the_offer_keeps_the_form_as_it_was(): void
+    {
+        Http::fake();
+        $this->anItem(['name' => 'Manual del jugador', 'barcode' => self::ISBN]);
+
+        $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->assertActionMounted('fillFromBarcode')
+            ->call('unmountAction')
+            ->assertFormSet(['name' => 'Escrito a mano', 'barcode' => self::ISBN]);
+    }
+
+    public function test_a_book_fills_name_and_description_and_its_cover_comes_only_when_saving(): void
+    {
+        $this->fakeOpenLibrary();
+
+        $form = $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->assertActionMounted('fillFromBarcode')
+            ->call('callMountedAction')
+            ->assertFormSet([
+                'name' => 'Manual del jugador',
+                'description' => "Autoría: Ana Autora, Beto Autor\nEditorial: Editorial Ejemplo",
+            ]);
+
+        // Nothing uploaded while the form is open: a form left unsaved leaves nothing behind
+        $this->assertSame([], Storage::disk('images')->allFiles());
+
+        $form->call('create')->assertHasNoFormErrors();
+
+        $item = InventoryItemModel::query()->sole();
+        $this->assertMatchesRegularExpression('#^inventory/items/2026/12/[0-9a-f-]{36}\.jpg$#D', (string) $item->image_public_id);
+        Storage::disk('images')->assertExists((string) $item->image_public_id);
+    }
+
+    public function test_what_a_book_filled_stays_editable_and_a_photo_already_there_wins_over_the_cover(): void
+    {
+        $this->fakeOpenLibrary();
+        // The upload field keeps a stored photo only when the file is there
+        Storage::disk('images')->put('inventory/items/2026/06/mia.jpg', 'foto');
+        $item = $this->anItem(['name' => 'Antiguo', 'image_public_id' => 'inventory/items/2026/06/mia.jpg']);
+
+        Livewire::test(EditInventoryItem::class, ['record' => $item->getKey()])
+            ->call('lookUpBarcode', self::ISBN)
+            ->call('callMountedAction')
+            ->assertFormSet(['name' => 'Manual del jugador'])
+            ->fillForm(['name' => 'Mi manual'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $item->refresh();
+        $this->assertSame('Mi manual', $item->name);
+        $this->assertSame(self::ISBN, $item->barcode);
+        $this->assertSame('inventory/items/2026/06/mia.jpg', $item->image_public_id);
+        Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), 'covers.openlibrary.org'));
+    }
+
+    public function test_a_photo_path_the_server_did_not_copy_is_still_refused(): void
+    {
+        Http::fake();
+        $this->anItem(['barcode' => self::ISBN, 'image_public_id' => 'inventory/items/2026/06/manual.jpg']);
+
+        $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->call('callMountedAction')
+            // Another item's photo, forged into the field instead of the one copied
+            ->set('data.image_public_id', ['forged' => 'inventory/items/2026/06/otra.jpg'])
+            ->call('create')
+            ->assertHasFormErrors(['image_public_id']);
+
+        $this->assertSame(1, InventoryItemModel::query()->count());
+    }
+
+    public function test_a_cover_that_cannot_be_fetched_only_says_so(): void
+    {
+        Http::fake([
+            'https://openlibrary.org/*' => Http::response(['ISBN:'.self::ISBN => ['title' => 'Manual del jugador']]),
+            'https://covers.openlibrary.org/*' => Http::response('<html></html>', 200),
+        ]);
+
+        $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->call('callMountedAction')
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertNotified(InventoryItemResource::text('barcode.cover_failed_title'));
+
+        $this->assertNull(InventoryItemModel::query()->sole()->image_public_id);
+    }
+
+    public function test_open_library_failing_never_stops_the_item_from_being_added(): void
+    {
+        Http::fake(['https://openlibrary.org/*' => Http::response('', 503)]);
+
+        $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->assertNotified(InventoryItemResource::text('barcode.unavailable_title'))
+            ->assertActionNotMounted('fillFromBarcode')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $item = InventoryItemModel::query()->sole();
+        $this->assertSame('Escrito a mano', $item->name);
+        $this->assertSame(self::ISBN, $item->barcode);
+    }
+
+    public function test_too_many_lookups_only_say_so(): void
+    {
+        Http::fake();
+
+        for ($i = 0; $i < BarcodeLookupInterface::MAX_PER_MINUTE; $i++) {
+            app(BarcodeLookupInterface::class)->lookUp('8436990364051', (string) $this->manager->id);
+        }
+
+        $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->assertNotified(InventoryItemResource::text('barcode.limited_title'))
+            ->assertSet('data.barcode', self::ISBN);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_a_save_that_fails_after_fetching_the_cover_releases_it(): void
+    {
+        $releaser = new RecordingMediaFileReleaser;
+        $this->app->instance(MediaFileReleaserInterface::class, $releaser);
+        $this->fakeOpenLibrary();
+
+        $this->mock(ItemServiceInterface::class, static function (MockInterface $mock): void {
+            // Refused by the service after the form validated, as a category deleted meanwhile is
+            $mock->shouldReceive('create')->andThrow(new InvalidArgumentException('refused'));
+        });
+
+        $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->call('callMountedAction')
+            ->call('create')
+            ->assertNotified(InventoryItemResource::text('validation.not_saved'));
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+        $this->assertCount(1, $releaser->released);
+        $this->assertStringStartsWith('inventory/items/2026/12/', $releaser->released[0]);
+    }
+
+    public function test_the_item_being_edited_is_never_offered_to_itself(): void
+    {
+        Http::fake(['https://openlibrary.org/*' => Http::response([])]);
+        $item = $this->anItem(['barcode' => '8436990364051']);
+
+        Livewire::test(EditInventoryItem::class, ['record' => $item->getKey()])
+            ->call('lookUpBarcode', '8436990364051')
+            ->assertActionNotMounted('fillFromBarcode')
+            ->assertNotified(InventoryItemResource::text('barcode.not_found_title'));
+    }
+
+    public function test_a_scanner_that_cannot_load_only_says_so(): void
+    {
+        $this->createForm()
+            ->call('scannerUnavailable')
+            ->assertNotified(InventoryItemResource::text('barcode.scanner_unavailable_title'));
+    }
+
+    public function test_seeing_the_inventory_alone_neither_looks_up_nor_writes(): void
+    {
+        Http::fake();
+        $item = $this->anItem(['name' => 'Original', 'barcode' => self::ISBN]);
+        $viewer = $this->userWith(InventoryPermissions::VIEW_ANY);
+
+        $this->actingAs($viewer);
+        Livewire::test(CreateInventoryItem::class)->assertForbidden();
+        Livewire::test(EditInventoryItem::class, ['record' => $item->getKey()])->assertForbidden();
+
+        // A page opened while managing, called after the permission is gone
+        $this->actingAs($this->manager);
+        $create = Livewire::test(CreateInventoryItem::class);
+        $edit = Livewire::test(EditInventoryItem::class, ['record' => $item->getKey()]);
+        $this->actingAs($viewer);
+
+        $create->call('lookUpBarcode', self::ISBN)->assertForbidden();
+        $edit->call('lookUpBarcode', self::ISBN)->assertForbidden();
+        Http::assertNothingSent();
+        $this->assertSame('Original', $item->refresh()->name);
+        $this->assertSame(1, InventoryItemModel::query()->count());
+    }
+
+    /**
+     * The create page with what a person would have typed before reading the code
+     *
+     * @return Testable<CreateInventoryItem>
+     */
+    private function createForm(): Testable
+    {
+        return Livewire::test(CreateInventoryItem::class)->fillForm([
+            'name' => 'Escrito a mano',
+            'category_id' => $this->category->id,
+            'location_id' => $this->location->id,
+            'initial_quantity' => 1,
+        ]);
+    }
+
+    private function fakeOpenLibrary(): void
+    {
+        $image = imagecreatetruecolor(8, 12);
+        ob_start();
+        imagejpeg($image);
+        $jpeg = (string) ob_get_clean();
+
+        Http::fake([
+            'https://openlibrary.org/*' => Http::response(['ISBN:'.self::ISBN => [
+                'title' => 'Manual del jugador',
+                'authors' => [['name' => 'Ana Autora'], ['name' => 'Beto Autor']],
+                'publishers' => [['name' => 'Editorial Ejemplo']],
+            ]]),
+            'https://covers.openlibrary.org/*' => Http::response('', 302, ['Location' => 'https://archive.org/download/a/b-L.jpg']),
+            'https://archive.org/*' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+    }
+
+    /**
+     * The resource's routes again, inside the panel's own middleware, as the panel registers them
+     */
+    private function registerWithPanelMiddleware(): void
+    {
+        $panel = AdminPanel::get();
+
+        Route::middleware($panel->getMiddleware())
+            ->prefix($panel->getPath())
+            ->name("filament.{$panel->getId()}.")
+            ->group(static function () use ($panel): void {
+                Route::middleware($panel->getAuthMiddleware())
+                    ->group(static fn () => InventoryItemResource::registerRoutes($panel));
+            });
+
+        Route::getRoutes()->refreshNameLookups();
+    }
+}
