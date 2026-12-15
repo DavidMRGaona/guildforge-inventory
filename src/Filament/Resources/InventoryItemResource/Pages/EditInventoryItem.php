@@ -58,7 +58,7 @@ final class EditInventoryItem extends EditRecord
     {
         $actor = auth()->id();
 
-        $this->saveWithBookCover($data, fn (array $data): InventoryItem => $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->update(
+        $this->saveWithBarcodeData($data, fn (array $data): InventoryItem => $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->update(
             (string) $record->getKey(),
             ItemFormData::details($data),
             is_string($actor) ? $actor : null,

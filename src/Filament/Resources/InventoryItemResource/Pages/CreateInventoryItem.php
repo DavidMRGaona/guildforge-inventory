@@ -34,7 +34,7 @@ final class CreateInventoryItem extends CreateRecord
         $actor = auth()->id();
 
         /** @var InventoryItem $item */
-        $item = $this->saveWithBookCover($data, fn (array $data): InventoryItem => $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->create(
+        $item = $this->saveWithBarcodeData($data, fn (array $data): InventoryItem => $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->create(
             ItemFormData::newItem($data),
             is_string($actor) ? $actor : null,
         )));

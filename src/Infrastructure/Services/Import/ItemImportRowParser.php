@@ -250,7 +250,9 @@ final class ItemImportRowParser
     }
 
     /**
-     * As the form reads it: spaces and hyphens ignored, the check digit checked; empty is none
+     * As the form reads it: spaces and hyphens ignored, the check digit checked; empty is none.
+     * A sheet that keeps the code as a number drops a leading 0: seven digits (an EAN-8) or
+     * eleven (a UPC-A) are read again with it, and taken only if the check digit then holds.
      */
     private function barcode(): ?Barcode
     {
@@ -260,7 +262,8 @@ final class ItemImportRowParser
             return null;
         }
 
-        $barcode = Barcode::tryFrom($text);
+        $barcode = Barcode::tryFrom($text)
+            ?? (preg_match('/^(\d{7}|\d{11})$/D', $text) === 1 ? Barcode::tryFrom('0'.$text) : null);
 
         if (! $barcode instanceof Barcode) {
             $this->refuse(ImportColumn::Barcode, ImportProblem::NotABarcode);

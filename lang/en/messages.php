@@ -156,6 +156,8 @@ return [
             'item_gone_body' => 'The other item no longer exists or the code changed. Read the code again.',
             'cover_failed_title' => 'The cover could not be fetched',
             'cover_failed_body' => 'The item is saved without a photo: you can add one later.',
+            'copied_photo_gone_title' => 'The copied photo is gone',
+            'copied_photo_gone_body' => 'The other item no longer uses it and it may have been deleted: the item is saved without a photo. You can add another one.',
             'scanner_unavailable_title' => 'The scanner is not available',
             'scanner_unavailable_body' => 'Type the code or use a barcode reader.',
             'scanner' => [

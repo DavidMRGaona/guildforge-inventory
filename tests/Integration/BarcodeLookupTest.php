@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\Inventory\Application\Services\BarcodeLookupInterface;
 use Modules\Inventory\Domain\Enums\BarcodeLookupOutcome;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
+use Modules\Inventory\Tests\Support\SlowResponses;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -22,6 +23,7 @@ use Tests\Support\Modules\ModuleTestCase;
 final class BarcodeLookupTest extends ModuleTestCase
 {
     use CreatesInventoryItems;
+    use SlowResponses;
 
     protected ?string $moduleName = 'inventory';
 
@@ -188,6 +190,14 @@ final class BarcodeLookupTest extends ModuleTestCase
             && $context['host'] === 'openlibrary.org'
             && ! str_contains((string) json_encode($context), 'secret-body')
             && ! str_contains((string) json_encode($context), 'timed out'));
+    }
+
+    public function test_book_data_that_trickle_in_past_three_seconds_are_dropped(): void
+    {
+        $body = (string) json_encode(['ISBN:9788445071793' => ['title' => 'Lento', 'notes' => str_repeat('x', 400)]]);
+        Http::fake(['https://openlibrary.org/*' => $this->slowResponse(str_split($body, 100))]);
+
+        $this->assertSame(BarcodeLookupOutcome::Unavailable, $this->lookup()->lookUp('9788445071793', 'actor')->outcome);
     }
 
     public function test_an_account_makes_twenty_lookups_a_minute_at_most(): void

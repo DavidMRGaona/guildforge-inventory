@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Infrastructure\Services\Barcode;
 
+use Carbon\CarbonImmutable;
 use finfo;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -38,13 +39,18 @@ final readonly class OpenLibraryBookCatalogue implements BookCatalogueInterface
 
     private const string DATA_HOST = 'openlibrary.org';
 
-    private const string COVER_HOST = 'covers.openlibrary.org';
+    /** Where a cover is first asked for: one of COVER_HOSTS */
+    private const string COVER_URL = 'https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false';
 
-    /** Hosts a cover may be sent to, besides the covers host itself */
-    private const array COVER_REDIRECT_HOSTS = ['archive.org'];
-
-    /** The archive's own servers: ia, digits, us.archive.org */
-    private const string ARCHIVE_SERVER_PATTERN = '/^ia\d+\.us\.archive\.org$/D';
+    /**
+     * Every host a cover is fetched from, each matched whole: the covers host, the archive it
+     * redirects to and the archive's own servers (ia, digits, us.archive.org)
+     */
+    private const array COVER_HOSTS = [
+        '/^covers\.openlibrary\.org$/D',
+        '/^archive\.org$/D',
+        '/^ia\d+\.us\.archive\.org$/D',
+    ];
 
     private const int MAX_AUTHORS = 5;
 
@@ -62,9 +68,10 @@ final readonly class OpenLibraryBookCatalogue implements BookCatalogueInterface
         $status = null;
 
         try {
+            $deadline = $this->deadline();
             $response = $this->request($url, 'application/json');
             $status = $response->status();
-            $body = $response->successful() && $status === 200 ? $this->read($response, self::MAX_DATA_BYTES) : null;
+            $body = $response->successful() && $status === 200 ? $this->read($response, self::MAX_DATA_BYTES, $deadline) : null;
 
             if ($body === null) {
                 throw BookCatalogueUnavailableException::make();
@@ -100,13 +107,14 @@ final readonly class OpenLibraryBookCatalogue implements BookCatalogueInterface
 
     public function cover(Barcode $isbn): ?BookCoverDTO
     {
-        $url = sprintf('https://%s/b/isbn/%s-L.jpg?default=false', self::COVER_HOST, $isbn->value);
+        $url = sprintf(self::COVER_URL, $isbn->value);
 
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
             $host = (string) parse_url($url, PHP_URL_HOST);
             $status = null;
 
             try {
+                $deadline = $this->deadline();
                 $response = $this->request($url, 'image/jpeg, image/png');
                 $status = $response->status();
 
@@ -129,7 +137,7 @@ final readonly class OpenLibraryBookCatalogue implements BookCatalogueInterface
                     return null;
                 }
 
-                $bytes = $status === 200 ? $this->read($response, self::MAX_COVER_BYTES) : null;
+                $bytes = $status === 200 ? $this->read($response, self::MAX_COVER_BYTES, $deadline) : null;
             } catch (Throwable $e) {
                 $this->warn($host, $status, $e);
 
@@ -162,10 +170,19 @@ final readonly class OpenLibraryBookCatalogue implements BookCatalogueInterface
     }
 
     /**
-     * The body, or null when it is longer than allowed: read in pieces, so a huge answer is
-     * never held whole
+     * When a request must be over: TIMEOUT_SECONDS from its start, the body included. Guzzle's
+     * timeout bounds each read of a streamed body, not the whole of it.
      */
-    private function read(Response $response, int $maxBytes): ?string
+    private function deadline(): CarbonImmutable
+    {
+        return CarbonImmutable::now()->addSeconds(self::TIMEOUT_SECONDS);
+    }
+
+    /**
+     * The body, or null when it is longer than allowed or not all in by the deadline: read in
+     * pieces, so a huge or trickling answer is never waited for or held whole
+     */
+    private function read(Response $response, int $maxBytes, CarbonImmutable $deadline): ?string
     {
         $length = $response->header('Content-Length');
 
@@ -183,7 +200,7 @@ final readonly class OpenLibraryBookCatalogue implements BookCatalogueInterface
         while (! $stream->eof()) {
             $body .= $stream->read(65536);
 
-            if (strlen($body) > $maxBytes) {
+            if (strlen($body) > $maxBytes || CarbonImmutable::now()->greaterThan($deadline)) {
                 $stream->close();
 
                 return null;
@@ -207,17 +224,19 @@ final readonly class OpenLibraryBookCatalogue implements BookCatalogueInterface
 
         $parts = parse_url($location);
 
-        if (! is_array($parts) || ($parts['scheme'] ?? null) !== 'https' || isset($parts['port']) || isset($parts['user']) || isset($parts['pass'])) {
+        if (! is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' || isset($parts['port']) || isset($parts['user']) || isset($parts['pass'])) {
             return null;
         }
 
+        // Hosts are compared without capitals; anything else (a final dot, a suffix) is another host
         $host = strtolower($parts['host'] ?? '');
 
-        $allowed = $host === self::COVER_HOST
-            || in_array($host, self::COVER_REDIRECT_HOSTS, true)
-            || preg_match(self::ARCHIVE_SERVER_PATTERN, $host) === 1;
+        if (! array_any(self::COVER_HOSTS, static fn (string $pattern): bool => preg_match($pattern, $host) === 1)) {
+            return null;
+        }
 
-        return $allowed ? $location : null;
+        // Rebuilt from what was checked: no fragment, the host as it was matched
+        return 'https://'.$host.($parts['path'] ?? '/').(isset($parts['query']) ? '?'.$parts['query'] : '');
     }
 
     /**

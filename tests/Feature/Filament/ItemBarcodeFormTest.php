@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Modules\Inventory\Tests\Feature\Filament;
 
 use App\Application\Media\Services\MediaFileReleaserInterface;
+use App\Filament\Impersonation\ReadsOnly;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Mockery\MockInterface;
@@ -27,6 +30,8 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionMethod;
 use Tests\Support\Filament\AdminPanel;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
@@ -92,36 +97,40 @@ final class ItemBarcodeFormTest extends ModuleTestCase
     {
         $this->registerWithPanelMiddleware();
         $item = $this->anItem();
-        $manifest = public_path('build/modules/inventory/manifest.json');
-        $hadManifest = is_file($manifest);
-        $previous = $hadManifest ? (string) file_get_contents($manifest) : null;
+        $manifest = $this->temporaryPublicPath().'/build/modules/inventory/manifest.json';
+        mkdir(dirname($manifest), 0777, true);
+        file_put_contents($manifest, (string) json_encode([
+            BarcodeScannerAsset::ENTRY => ['file' => 'assets/Bx7"q<1.js', 'isEntry' => true],
+        ]));
+        // Whatever the manifest says, it is written escaped
+        $script = '<script type="module" src="/build/modules/inventory/assets/Bx7&quot;q&lt;1.js"></script>';
 
-        try {
-            @mkdir(dirname($manifest), 0777, true);
-            file_put_contents($manifest, (string) json_encode([
-                BarcodeScannerAsset::ENTRY => ['file' => 'assets/Bx7"q<1.js', 'isEntry' => true],
-            ]));
-            $script = '<script type="module" src="/build/modules/inventory/assets/Bx7&quot;q&lt;1.js"></script>';
-
-            $this->get(InventoryItemResource::getUrl('create'))->assertOk()->assertSee($script, escape: false);
-            $this->get(InventoryItemResource::getUrl('edit', ['record' => $item]))->assertOk()->assertSee($script, escape: false);
-            $this->get(InventoryItemResource::getUrl('index'))->assertOk()->assertDontSee('/build/modules/inventory/', escape: false);
-        } finally {
-            $hadManifest ? file_put_contents($manifest, (string) $previous) : @unlink($manifest);
-        }
+        $this->get(InventoryItemResource::getUrl('create'))->assertOk()->assertSee($script, escape: false);
+        $this->get(InventoryItemResource::getUrl('edit', ['record' => $item]))->assertOk()->assertSee($script, escape: false);
+        $this->get(InventoryItemResource::getUrl('index'))->assertOk()->assertDontSee('/build/modules/inventory/', escape: false);
     }
 
     public function test_without_a_built_scanner_the_field_still_works(): void
     {
         $this->registerWithPanelMiddleware();
-        $manifest = public_path('build/modules/inventory/manifest.json');
-        $this->assertFalse(is_file($manifest) && str_contains((string) file_get_contents($manifest), BarcodeScannerAsset::ENTRY), 'This test needs no built scanner');
+        $this->temporaryPublicPath();
 
         $this->get(InventoryItemResource::getUrl('create'))
             ->assertOk()
             ->assertSee('data-inventory-barcode-scanner', escape: false)
             ->assertDontSee('/build/modules/inventory/', escape: false);
         $this->assertNull(BarcodeScannerAsset::url());
+    }
+
+    public function test_a_manifest_without_the_scanner_loads_nothing(): void
+    {
+        $manifest = $this->temporaryPublicPath().'/build/modules/inventory/manifest.json';
+        mkdir(dirname($manifest), 0777, true);
+
+        foreach (['{', '[]', '{"resources/js/panel/barcodeScanner.ts":{"file":"../../../app.js"}}', '{"otro.ts":{"file":"a.js"}}'] as $contents) {
+            file_put_contents($manifest, $contents);
+            $this->assertNull(BarcodeScannerAsset::url(), $contents);
+        }
     }
 
     public function test_a_typed_code_is_kept_in_its_normal_form(): void
@@ -238,6 +247,72 @@ final class ItemBarcodeFormTest extends ModuleTestCase
         $this->assertSame(self::ISBN, $item->barcode);
         $this->assertSame('inventory/items/2026/06/mia.jpg', $item->image_public_id);
         Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), 'covers.openlibrary.org'));
+    }
+
+    public function test_a_copied_photo_no_item_uses_any_more_is_dropped_when_saving(): void
+    {
+        Http::fake();
+        $other = $this->anItem(['name' => 'Manual del jugador', 'barcode' => self::ISBN, 'image_public_id' => 'inventory/items/2026/06/manual.jpg']);
+
+        $form = $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->call('callMountedAction');
+        // The other item lets go of the photo while the form is open: its file may be gone
+        $other->update(['image_public_id' => null]);
+
+        $form->call('create')
+            ->assertHasNoFormErrors()
+            ->assertNotified(InventoryItemResource::text('barcode.copied_photo_gone_title'));
+
+        $copy = InventoryItemModel::query()->whereKeyNot($other->id)->sole();
+        $this->assertSame('Manual del jugador', $copy->name);
+        $this->assertNull($copy->image_public_id);
+    }
+
+    public function test_a_copied_photo_another_item_still_uses_is_kept(): void
+    {
+        Http::fake();
+        $first = $this->anItem(['barcode' => self::ISBN, 'image_public_id' => 'inventory/items/2026/06/manual.jpg']);
+        $this->anItem(['barcode' => self::ISBN, 'image_public_id' => 'inventory/items/2026/06/manual.jpg']);
+
+        $form = $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->call('callMountedAction');
+        $first->delete();
+
+        $form->call('create')
+            ->assertHasNoFormErrors()
+            ->assertNotNotified(InventoryItemResource::text('barcode.copied_photo_gone_title'));
+
+        $this->assertSame('inventory/items/2026/06/manual.jpg', InventoryItemModel::query()->latest('id')->firstOrFail()->image_public_id);
+    }
+
+    /**
+     * @return array<string, array{string, mixed}>
+     */
+    public static function serverOnlyProperties(): array
+    {
+        return [
+            'the copied photo' => ['copiedBarcodePhoto', 'inventory/items/2026/06/otra.jpg'],
+            'what the code found' => ['barcodeSuggestion', ['kind' => 'item', 'itemId' => 'x', 'name' => 'x']],
+            'fetching the cover' => ['fetchBookCover', true],
+        ];
+    }
+
+    #[DataProvider('serverOnlyProperties')]
+    public function test_what_only_the_server_sets_cannot_be_forged(string $property, mixed $value): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        $this->createForm()->set($property, $value);
+    }
+
+    public function test_looking_up_a_code_and_saying_the_scanner_is_missing_only_read(): void
+    {
+        // A read-only impersonation lets them through, as it lets typing in the field through
+        foreach (['lookUpBarcode', 'scannerUnavailable'] as $method) {
+            $this->assertNotSame([], (new ReflectionMethod(CreateInventoryItem::class, $method))->getAttributes(ReadsOnly::class), $method);
+        }
     }
 
     public function test_a_photo_path_the_server_did_not_copy_is_still_refused(): void
@@ -399,6 +474,20 @@ final class ItemBarcodeFormTest extends ModuleTestCase
             'https://covers.openlibrary.org/*' => Http::response('', 302, ['Location' => 'https://archive.org/download/a/b-L.jpg']),
             'https://archive.org/*' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
         ]);
+    }
+
+    /**
+     * An empty public folder of the test's own, removed afterwards: the core's real build is
+     * never read or written
+     */
+    private function temporaryPublicPath(): string
+    {
+        $path = sys_get_temp_dir().'/inventory-public-'.bin2hex(random_bytes(6));
+        mkdir($path);
+        $this->app->usePublicPath($path);
+        $this->beforeApplicationDestroyed(static fn (): bool => File::deleteDirectory($path));
+
+        return $path;
     }
 
     /**

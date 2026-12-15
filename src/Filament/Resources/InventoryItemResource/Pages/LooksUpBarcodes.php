@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
 use App\Application\Media\Services\MediaFileReleaserInterface;
+use App\Filament\Impersonation\ReadsOnly;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -62,8 +63,10 @@ trait LooksUpBarcodes
     abstract protected function barcodeLookupExceptItemId(): ?string;
 
     /**
-     * A code the camera read: written into the field, then looked up as a typed one
+     * A code the camera read: written into the field, then looked up as a typed one. Only a
+     * lookup, as typing in the field is, so a read-only impersonation lets it through too
      */
+    #[ReadsOnly]
     public function lookUpBarcode(string $code): void
     {
         $this->authorizeBarcodeLookup();
@@ -96,6 +99,7 @@ trait LooksUpBarcodes
     /**
      * The scanner could not load in the browser: typing still works
      */
+    #[ReadsOnly]
     public function scannerUnavailable(): void
     {
         $this->notifyBarcode('warning', 'scanner_unavailable');
@@ -123,9 +127,12 @@ trait LooksUpBarcodes
     }
 
     /**
-     * Saves through $save with the book's cover, when a book filled the form and no photo was
-     * chosen: fetched now, so a form left unsaved uploads nothing. A cover that cannot be fetched
-     * only says so; one fetched for a save that then fails is released again.
+     * Saves through $save what the barcode brought. A photo copied from another item is kept only
+     * while some item still uses it: once none does, the core may have deleted the file, so it is
+     * dropped with a notice instead of being saved as a path to nothing. The book's cover is
+     * fetched now, when a book filled the form and no photo was chosen, so a form left unsaved
+     * uploads nothing; one that cannot be fetched only says so, and one fetched for a save that
+     * then fails is released again.
      *
      * @template T
      *
@@ -133,8 +140,15 @@ trait LooksUpBarcodes
      * @param  Closure(array<string, mixed>): T  $save
      * @return T
      */
-    protected function saveWithBookCover(array $data, Closure $save): mixed
+    protected function saveWithBarcodeData(array $data, Closure $save): mixed
     {
+        $copied = $this->copiedBarcodePhoto;
+
+        if ($copied !== null && ($data['image_public_id'] ?? null) === $copied && ! app(ItemRepositoryInterface::class)->anyWithPhoto($copied)) {
+            $data['image_public_id'] = null;
+            $this->notifyBarcode('warning', 'copied_photo_gone');
+        }
+
         $cover = null;
 
         if ($this->fetchBookCover && ! is_string($data['image_public_id'] ?? null) && is_string($data['barcode'] ?? null)) {

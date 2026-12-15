@@ -156,6 +156,8 @@ return [
             'item_gone_body' => 'El otro bien ya no existe o el código ha cambiado. Vuelve a leer el código.',
             'cover_failed_title' => 'No se ha podido traer la portada',
             'cover_failed_body' => 'El bien se guarda sin foto: puedes añadirla después.',
+            'copied_photo_gone_title' => 'La foto copiada ya no está',
+            'copied_photo_gone_body' => 'El otro bien ya no la usa y puede haberse borrado: el bien se guarda sin foto. Puedes añadir otra.',
             'scanner_unavailable_title' => 'El lector no está disponible',
             'scanner_unavailable_body' => 'Escribe el código o usa un lector de códigos de barras.',
             'scanner' => [

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Inventory\Application\Services\BarcodeLookupInterface;
+use Modules\Inventory\Tests\Support\SlowResponses;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -20,6 +21,8 @@ use Tests\Support\Modules\ModuleTestCase;
  */
 final class BookCoverDownloadTest extends ModuleTestCase
 {
+    use SlowResponses;
+
     protected ?string $moduleName = 'inventory';
 
     protected bool $autoEnableModule = true;
@@ -118,6 +121,10 @@ final class BookCoverDownloadTest extends ModuleTestCase
             'a mirror name with a suffix' => ['https://ia1.us.archive.org.evil.com/a.jpg'],
             'the covers host with a suffix' => ['https://covers.openlibrary.org.evil.com/a.jpg'],
             'no host' => ['//'],
+            'a host alone, without a scheme' => ['//archive.org/download/a.jpg'],
+            'a host ending in a dot' => ['https://archive.org./download/a.jpg'],
+            'no Location at all' => [''],
+            'http with the covers host' => ['http://covers.openlibrary.org/b/id/1-L.jpg'],
         ];
     }
 
@@ -128,6 +135,27 @@ final class BookCoverDownloadTest extends ModuleTestCase
 
         $this->assertNull($this->lookup()->coverFor('9788445071793', 'actor'));
         Http::assertSentCount(1);
+    }
+
+    public function test_a_path_alone_stays_on_the_same_host_and_a_host_in_capitals_is_the_same_host(): void
+    {
+        Http::fake(fn (Request $request) => match ($request->url()) {
+            self::COVER_URL => Http::response('', 302, ['Location' => '/b/id/1-L.jpg']),
+            'https://covers.openlibrary.org/b/id/1-L.jpg' => Http::response('', 302, ['Location' => 'https://ARCHIVE.ORG/download/a.jpg']),
+            'https://archive.org/download/a.jpg' => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg']),
+            default => Http::response('', 500),
+        });
+
+        $this->assertNotNull($this->lookup()->coverFor('9788445071793', 'actor'));
+        Http::assertSentCount(3);
+    }
+
+    public function test_a_cover_that_trickles_in_past_three_seconds_is_dropped(): void
+    {
+        Http::fake(['https://covers.openlibrary.org/*' => $this->slowResponse(str_split($this->jpeg(), 64), 'image/jpeg')]);
+
+        $this->assertNull($this->lookup()->coverFor('9788445071793', 'actor'));
+        $this->assertSame([], Storage::disk('images')->allFiles());
     }
 
     public function test_redirects_stop_after_three(): void

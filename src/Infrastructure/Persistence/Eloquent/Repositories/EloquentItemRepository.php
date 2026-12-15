@@ -46,6 +46,11 @@ final readonly class EloquentItemRepository implements ItemRepositoryInterface
         return $model instanceof InventoryItemModel ? $this->toEntity($model) : null;
     }
 
+    public function anyWithPhoto(string $imagePublicId): bool
+    {
+        return InventoryItemModel::query()->where('image_public_id', $imagePublicId)->exists();
+    }
+
     /**
      * The service checks first that the category and location exist; one deleted right after is
      * stopped here by the foreign key and reported the same way, never as a database error
