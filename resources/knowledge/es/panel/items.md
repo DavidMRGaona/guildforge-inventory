@@ -48,7 +48,7 @@ El bien queda con todas sus unidades en vigor y su historial empieza con un movi
 > [!TIP]
 > Si no sabes la fecha o el valor, déjalos vacíos y complétalos cuando los sepas. Un valor inventado se confunde con uno real; un hueco se ve en los filtros.
 
-Para la **Foto** puedes subir una imagen JPEG, PNG o WebP de 5 MB como mucho, o pulsar **Elegir de la biblioteca** para usar una que ya esté en la biblioteca de medios.
+Para la **Foto** puedes subir una imagen JPEG, PNG o WebP, o hacerla con la cámara del móvil. El navegador la reduce solo antes de subirla (2000 píxeles por el lado mayor, sin recortarla), así que una foto del móvil no suele pasar de los 5 MB que admite el campo; también puedes pulsar **Elegir de la biblioteca** para usar una que ya esté en la biblioteca de medios.
 
 ## Corregir los datos de un bien
 
