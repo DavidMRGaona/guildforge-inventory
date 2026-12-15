@@ -72,7 +72,7 @@ final class ItemImportServiceTest extends ModuleTestCase
         $this->assertSame([], $preview->problems);
         $this->assertSame(3, $preview->totals->items);
         $this->assertSame(42, $preview->totals->units);
-        $this->assertSame(32500, $preview->totals->value->cents);
+        $this->assertSame(32500, $preview->totals->value?->cents);
         $this->assertSame(1, $preview->totals->unvalued);
         $this->assertSame(['Juegos de mesa'], $preview->newCategories);
         $this->assertSame(['Armario'], $preview->newLocations);
@@ -358,21 +358,34 @@ final class ItemImportServiceTest extends ModuleTestCase
         $preview = $this->preview([$this->importRow(['Valor por unidad' => '9999999999,99', 'Cantidad' => '1'])]);
 
         $this->assertTrue($preview->canImport());
-        $this->assertSame(Money::MAX_CENTS, $preview->totals->value->cents);
+        $this->assertSame(Money::MAX_CENTS, $preview->totals->value?->cents);
     }
 
-    public function test_a_file_worth_more_than_an_amount_holds_is_refused_without_overflowing(): void
+    public function test_the_most_units_at_the_largest_value_they_allow_are_taken_and_a_cent_more_is_not(): void
     {
+        // 100.000 units: 99.999,99 € a unit is the most they may be worth together
+        $preview = $this->preview([
+            $this->importRow(['Valor por unidad' => '99999,99', 'Cantidad' => '100000']),
+            $this->importRow(['Valor por unidad' => '100000,00', 'Cantidad' => '100000']),
+        ]);
+
+        $this->assertEquals([new ItemImportProblemDTO(3, ImportColumn::UnitValue, ImportProblem::AmountTooHigh)], $preview->problems);
+        $this->assertSame(1, $preview->totals->items);
+        $this->assertSame(9_999_999 * 100_000, $preview->totals->value?->cents);
+    }
+
+    public function test_a_file_of_items_each_within_the_rule_is_imported_however_much_they_add_up_to(): void
+    {
+        // The rule is per item, as in the form: together they may be worth more than one item may
         $rows = array_fill(0, ItemImportServiceInterface::MAX_ROWS, $this->importRow(['Valor por unidad' => '9999999999,99', 'Cantidad' => '1']));
 
         $preview = $this->preview($rows);
 
         $this->assertSame([], $preview->problems);
-        $this->assertTrue($preview->totalTooHigh);
-        $this->assertFalse($preview->canImport());
-        $this->assertLessThanOrEqual(Money::MAX_CENTS, $preview->totals->value->cents);
-        $this->assertFalse($this->importAll(array_slice($rows, 0, 2))->imported);
-        $this->assertSame(0, InventoryItemModel::query()->count());
+        $this->assertTrue($preview->canImport());
+        $this->assertSame(ItemImportServiceInterface::MAX_ROWS * Money::MAX_CENTS, $preview->totals->value?->cents);
+        $this->assertTrue($this->importAll(array_slice($rows, 0, 2))->imported);
+        $this->assertSame(2, InventoryItemModel::query()->count());
     }
 
     public function test_every_problem_of_a_row_is_listed(): void

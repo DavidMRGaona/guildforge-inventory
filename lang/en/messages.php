@@ -125,6 +125,7 @@ return [
         'money_decimal' => '.',
         'money_thousands' => ',',
         'unvalued' => 'Not valued',
+        'invalid_amount' => 'Invalid amount',
         'unknown_date' => 'Unknown date',
         'validation' => [
             'acquired_on' => [
@@ -133,6 +134,7 @@ return [
             ],
             'amount' => 'Write an amount of euros without a sign, with two decimals at most (for example, 12.50).',
             'barcode' => 'Not a valid barcode (EAN-13, EAN-8, UPC-A or ISBN): check the digits.',
+            'unit_value_too_high' => '{1} With :units unit, the unit value may be :max at most.|[2,*] With :units units, the unit value may be :max at most: together they cannot pass :total.',
             'not_saved' => 'Not saved: check the data, the category or the location may no longer exist.',
         ],
         'barcode' => [
@@ -256,6 +258,7 @@ return [
                     'future' => 'The date cannot be later than today.',
                     'closed' => 'The inventory is closed as of :date: the date must be later. If that closing is not approved yet, it can be reopened to record this; otherwise record it on the day it is found and explain it in the note.',
                 ],
+                'quantity_too_high' => 'With a unit value of :value, the item may have :max units at most: together they cannot pass :total.',
             ],
             'refusals' => [
                 'nothing_in_force' => 'Every unit of this item is retired already.',
@@ -264,6 +267,7 @@ return [
                 'same_location' => 'The item is in that location already.',
                 'count_unchanged' => 'That is the quantity on record already: there is nothing to adjust.',
                 'count_to_zero' => 'If no unit is left, retire the item.',
+                'count_too_high' => 'An item has :max units at most.',
                 'every_unit_unconfirmed' => 'Every unit left would be retired: tick the box to confirm it.',
                 'not_saved' => 'Not saved: check the data, the item or the location may no longer exist.',
             ],
@@ -365,6 +369,7 @@ return [
             'approved' => 'This closing is approved: it cannot be reopened or changed.',
             'approval_before_closing' => 'The assembly cannot be earlier than the inventory date (:date).',
             'approval_future' => 'The assembly date cannot be later than today.',
+            'total_out_of_range' => 'All the items together are worth too much to be stored: check the unit values before closing.',
             'not_found' => 'This closing no longer exists: someone may have reopened it.',
             'not_saved' => 'Not saved: check the data.',
         ],
@@ -454,7 +459,6 @@ return [
             'problems' => '{1} :count error|[2,*] :count errors',
             'problem' => 'Row :row, column «:column»: :problem',
             'more_problems' => '{1} And :count more error.|[2,*] And :count more errors.',
-            'total_too_high' => 'All the items together are worth more than :max: check the amounts.',
         ],
         'problems' => [
             'required' => 'is empty',
@@ -475,7 +479,6 @@ return [
             'not_imported_body' => 'The file has errors: upload it again in «Import» to see them in the preview.',
             'not_imported_columns_body' => 'The file lacks required columns or repeats one: compare it with the template.',
             'not_imported_empty_body' => 'The file has no item to import.',
-            'not_imported_total_body' => 'All the items together are worth more than can be stored: check the amounts.',
             'not_imported_date_body' => 'Nothing can be imported today: :reason',
             'failed_title' => 'The import could not be saved',
             'failed_body' => 'Nothing was saved. Try again in a while.',

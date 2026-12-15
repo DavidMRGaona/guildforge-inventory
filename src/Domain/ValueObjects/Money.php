@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Modules\Inventory\Domain\ValueObjects;
 
 use InvalidArgumentException;
+use Modules\Inventory\Domain\Exceptions\AmountOutOfRangeException;
 
 /**
  * An amount of euros, kept in whole cents so no sum ever drifts as floats do. Read and written
  * as a decimal string with a point and two decimals ("1234.50"), as the `decimal(12,2)`
- * columns hold it.
+ * columns hold it. Products and sums are checked before they are worked out, so they never
+ * turn into a float: past what an integer holds they are refused.
  */
 final readonly class Money
 {
@@ -78,13 +80,61 @@ final readonly class Money
             .sprintf('%02d', $this->cents % 100);
     }
 
-    public function times(int $quantity): self
+    /**
+     * The largest amount that still fits in one (MAX_CENTS) once multiplied by the quantity: the
+     * most a unit may be worth when there are that many
+     *
+     * @throws InvalidArgumentException when the quantity is below one
+     */
+    public static function largestFitting(int $quantity): self
     {
-        return self::fromCents($this->cents * $quantity);
+        if ($quantity < 1) {
+            throw new InvalidArgumentException('A unit value fits a quantity of one at least');
+        }
+
+        return new self(intdiv(self::MAX_CENTS, $quantity));
     }
 
+    /**
+     * Whether this amount times the quantity still fits in one (MAX_CENTS): the rule an item's
+     * value follows wherever it is written. Compared by division, so the product is never
+     * worked out.
+     */
+    public function fitsTimes(int $quantity): bool
+    {
+        return $quantity === 0 || ($quantity > 0 && $this->cents <= intdiv(self::MAX_CENTS, $quantity));
+    }
+
+    /**
+     * The amount times a quantity, up to what an integer holds. It never applies an item's cap
+     * (Money::MAX_CENTS): a closing's copy may be worth more than an item may be now. The cap is
+     * fitsTimes().
+     *
+     * @throws InvalidArgumentException when the quantity is negative
+     * @throws AmountOutOfRangeException when the product is past what an integer holds
+     */
+    public function times(int $quantity): self
+    {
+        if ($quantity < 0) {
+            throw new InvalidArgumentException('An amount is multiplied by a quantity that is not negative');
+        }
+
+        if ($quantity !== 0 && $this->cents > intdiv(PHP_INT_MAX, $quantity)) {
+            throw AmountOutOfRangeException::product();
+        }
+
+        return new self($this->cents * $quantity);
+    }
+
+    /**
+     * @throws AmountOutOfRangeException when the sum is past what an integer holds
+     */
     public function plus(self $other): self
     {
+        if ($other->cents > PHP_INT_MAX - $this->cents) {
+            throw AmountOutOfRangeException::sum();
+        }
+
         return new self($this->cents + $other->cents);
     }
 

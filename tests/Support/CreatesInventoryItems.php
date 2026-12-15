@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Support;
 
+use Illuminate\Support\Str;
 use Modules\Inventory\Application\DTOs\ItemDetailsDTO;
 use Modules\Inventory\Application\DTOs\NewItemDTO;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
@@ -42,6 +43,43 @@ trait CreatesInventoryItems
             'acquisition_type' => 'purchase',
             ...$attributes,
         ]);
+    }
+
+    /**
+     * Many items at once, in one insert per thousand, all alike but for their name: written
+     * straight to the table, so they may also hold what no field accepts (rows written around
+     * the module)
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function manyItems(int $count, array $attributes = []): void
+    {
+        $categoryId = $attributes['category_id'] ?? InventoryCategoryModel::query()->value('id') ?? $this->aCategory()->id;
+        $locationId = $attributes['location_id'] ?? InventoryLocationModel::query()->value('id') ?? $this->aLocation()->id;
+        $quantity = $attributes['quantity'] ?? 1;
+        $now = now()->format('Y-m-d H:i:s');
+        $rows = [];
+
+        for ($i = 1; $i <= $count; $i++) {
+            $rows[] = [
+                'id' => Str::uuid7()->toString(),
+                'name' => sprintf('Bien %05d', $i),
+                'category_id' => $categoryId,
+                'location_id' => $locationId,
+                'quantity' => $quantity,
+                'initial_quantity' => max(1, is_int($quantity) ? $quantity : 1),
+                'condition' => 'good',
+                'acquisition_type' => 'purchase',
+                'unit_value' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+                ...$attributes,
+            ];
+        }
+
+        foreach (array_chunk($rows, 1000) as $chunk) {
+            InventoryItemModel::query()->insert($chunk);
+        }
     }
 
     /**

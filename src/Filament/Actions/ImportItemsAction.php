@@ -334,7 +334,6 @@ final class ImportItemsAction
                 'reason' => ItemTexts::dateRefusal('movements.validation.occurred_on', $preview->importDateRefusal),
             ]),
             $preview->problems !== [] => self::text('notifications.not_imported_body'),
-            $preview->totalTooHigh => self::text('notifications.not_imported_total_body'),
             default => self::text('notifications.not_imported_empty_body'),
         };
     }
@@ -439,7 +438,7 @@ final class ImportItemsAction
     }
 
     /** «9.999.999.999,99 €»: the most an amount holds */
-    public static function maxAmount(): string
+    private static function maxAmount(): string
     {
         return ItemTexts::money(Money::fromCents(Money::MAX_CENTS));
     }

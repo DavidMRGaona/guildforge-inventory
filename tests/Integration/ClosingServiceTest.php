@@ -220,7 +220,7 @@ final class ClosingServiceTest extends ModuleTestCase
 
         $this->assertSame(3, $preview->items);
         $this->assertSame(8, $preview->units);
-        $this->assertSame(4000, $preview->value->cents);
+        $this->assertSame(4000, $preview->value?->cents);
         $this->assertSame(2, $preview->unvalued);
         // Only quantities and locations change what the closing copies
         $this->assertSame(['Mesas', 'Sillas'], $preview->laterMovements);

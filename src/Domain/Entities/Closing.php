@@ -10,6 +10,7 @@ use Modules\Inventory\Domain\Enums\ClosingRefusal;
 use Modules\Inventory\Domain\Enums\ClosingStatus;
 use Modules\Inventory\Domain\Exceptions\ClosingRefusedException;
 use Modules\Inventory\Domain\ValueObjects\ClosedItem;
+use Modules\Inventory\Domain\ValueObjects\ClosingTotals;
 use Modules\Inventory\Domain\ValueObjects\Money;
 
 /**
@@ -40,30 +41,20 @@ final class Closing
 
     /**
      * A new closing of these items, waiting for approval. The value sums only the valued items;
-     * the others are counted apart, never as 0 €.
+     * the others are counted apart, never as 0 €. A value past what an integer of cents holds
+     * refuses the closing rather than storing it wrong.
      *
      * @param  list<ClosedItem>  $items
      *
      * @throws InvalidArgumentException when the label is blank or too long
+     * @throws ClosingRefusedException when the value is out of range
      */
     public static function close(string $id, string $label, DateTimeImmutable $closedOn, ?string $closedBy, array $items): self
     {
-        $value = Money::zero();
-        $units = 0;
-        $unvalued = 0;
+        $totals = ClosingTotals::of($items);
+        $value = $totals->value->money() ?? throw ClosingRefusedException::because(ClosingRefusal::TotalOutOfRange);
 
-        foreach ($items as $item) {
-            $units += $item->quantity;
-            $total = $item->totalValue();
-
-            if ($total instanceof Money) {
-                $value = $value->plus($total);
-            } else {
-                $unvalued++;
-            }
-        }
-
-        return new self($id, self::label($label), $closedOn->setTime(0, 0), ClosingStatus::Closed, null, null, $closedBy, null, count($items), $units, $value, $unvalued);
+        return new self($id, self::label($label), $closedOn->setTime(0, 0), ClosingStatus::Closed, null, null, $closedBy, null, $totals->items, $totals->units, $value, $totals->unvalued);
     }
 
     /**

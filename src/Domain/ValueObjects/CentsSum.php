@@ -6,9 +6,10 @@ namespace Modules\Inventory\Domain\ValueObjects;
 
 /**
  * A total in whole cents that never turns into a float nor throws: past what an integer holds it
- * is out of range (`cents` null) and stays so, whatever is added after. Subtotals and totals of
- * exports and printouts add up through it, so data no field would accept today (amounts are not
- * capped yet) can never break them.
+ * is out of range (`cents` null) and stays so, whatever is added after. Every total of many
+ * items adds up through it (the list, closings, exports and printouts). An item is worth at most
+ * Money::MAX_CENTS, so a total only goes out of range past about nine million items at that
+ * value, or with data written around the module; either way it is told, never cut.
  */
 final readonly class CentsSum
 {
@@ -17,6 +18,39 @@ final readonly class CentsSum
     public static function zero(): self
     {
         return new self(0);
+    }
+
+    /**
+     * A sum the database worked out: an integer, or the text PostgreSQL answers for a sum of
+     * bigints (numeric). Read digit by digit, so a sum past what an integer holds is out of
+     * range rather than cut to PHP_INT_MAX as a cast would. Zeros after a point are taken (a
+     * numeric with a scale); anything else that is not whole cents (a float, a fraction, a sign)
+     * is out of range too.
+     */
+    public static function fromDatabase(mixed $value): self
+    {
+        if (is_int($value)) {
+            return new self($value >= 0 ? $value : null);
+        }
+
+        // Whole cents only: a numeric answered with a scale ("123.00") is still whole
+        if (! is_string($value) || preg_match('/^(\d+)(?:\.0+)?$/D', $value, $parts) !== 1) {
+            return new self(null);
+        }
+
+        $digits = ltrim($parts[1], '0');
+        $max = (string) PHP_INT_MAX;
+
+        if ($digits === '') {
+            return new self(0);
+        }
+
+        // Same length: compared as text, digit by digit
+        if (strlen($digits) > strlen($max) || (strlen($digits) === strlen($max) && strcmp($digits, $max) > 0)) {
+            return new self(null);
+        }
+
+        return new self((int) $digits);
     }
 
     /**

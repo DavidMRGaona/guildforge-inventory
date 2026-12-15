@@ -15,6 +15,7 @@ use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Exceptions\ItemInClosingException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
+use Modules\Inventory\Domain\Exceptions\ItemValueTooHighException;
 use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\MovementRefusedException;
 
@@ -33,6 +34,7 @@ interface ItemServiceInterface
      *
      * @throws AcquisitionDateRefusedException
      * @throws CatalogueEntryNotFoundException when the category or the location does not exist
+     * @throws ItemValueTooHighException when the units times the unit value pass Money::MAX_CENTS
      * @throws InvalidArgumentException when a value is malformed or out of range
      */
     public function create(NewItemDTO $data, ?string $actorId): InventoryItem;
@@ -47,6 +49,8 @@ interface ItemServiceInterface
      * @throws ItemNotFoundException
      * @throws AcquisitionDateRefusedException when the acquisition date changes to one refused
      * @throws CatalogueEntryNotFoundException when the category does not exist
+     * @throws ItemValueTooHighException when the units in force times the new unit value pass
+     *                                   Money::MAX_CENTS, read under the lock
      * @throws InvalidArgumentException when a value is malformed or out of range
      */
     public function update(string $id, ItemDetailsDTO $data, ?string $actorId): InventoryItem;
@@ -81,6 +85,7 @@ interface ItemServiceInterface
      * @throws ItemNotFoundException
      * @throws MovementRefusedException
      * @throws MovementDateRefusedException
+     * @throws ItemValueTooHighException when that many units at the unit value pass Money::MAX_CENTS
      * @throws InvalidArgumentException when the date is malformed or the note too long
      */
     public function adjustCount(string $id, CountAdjustmentDTO $data, ?string $actorId): InventoryItem;

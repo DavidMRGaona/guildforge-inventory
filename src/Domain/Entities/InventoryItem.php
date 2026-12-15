@@ -6,6 +6,8 @@ namespace Modules\Inventory\Domain\Entities;
 
 use InvalidArgumentException;
 use Modules\Inventory\Domain\Enums\MovementRefusal;
+use Modules\Inventory\Domain\Exceptions\AmountOutOfRangeException;
+use Modules\Inventory\Domain\Exceptions\ItemValueTooHighException;
 use Modules\Inventory\Domain\Exceptions\MovementRefusedException;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
@@ -15,6 +17,12 @@ use Modules\Inventory\Domain\ValueObjects\Money;
  * price are another item. Its details may be corrected; its location and its quantity in force
  * only change through retirements, relocations and count adjustments, each recorded as a
  * movement, and the units it was acquired with never change.
+ *
+ * The rule: at most MAX_UNITS units, never worth more than an amount holds (units in force times
+ * unit value up to Money::MAX_CENTS), so the total of any inventory fits in an integer of cents.
+ * Acquiring, correcting and counting again refuse a result that breaks it. A stored item is read
+ * as it is, so one written around the module can still be retired, moved, corrected or deleted:
+ * retiring and moving never raise its value.
  */
 final class InventoryItem
 {
@@ -22,7 +30,7 @@ final class InventoryItem
     public const int MAX_UNITS = 100_000;
 
     /**
-     * @throws InvalidArgumentException when a quantity is out of range
+     * @throws InvalidArgumentException when fewer than one unit was acquired or the units in force are negative
      */
     private function __construct(
         public readonly string $id,
@@ -42,19 +50,39 @@ final class InventoryItem
     }
 
     /**
+     * The most units an item worth this much a unit may hold: MAX_UNITS, or fewer when more would
+     * be worth more than an amount holds
+     */
+    public static function maxUnitsFor(?Money $unitValue): int
+    {
+        if (! $unitValue instanceof Money || $unitValue->cents === 0) {
+            return self::MAX_UNITS;
+        }
+
+        return min(self::MAX_UNITS, intdiv(Money::MAX_CENTS, $unitValue->cents));
+    }
+
+    /**
      * A new item, with every unit it was acquired with in force
      *
-     * @throws InvalidArgumentException when fewer than one unit is acquired
+     * @throws InvalidArgumentException when fewer than one unit or more than MAX_UNITS are acquired
+     * @throws ItemValueTooHighException when they are worth more than an amount holds
      */
     public static function acquire(string $id, ItemDetails $details, string $locationId, int $initialQuantity, ?string $createdBy): self
     {
+        if ($initialQuantity < 1 || $initialQuantity > self::MAX_UNITS) {
+            throw new InvalidArgumentException('An item is acquired with 1 to '.self::MAX_UNITS.' units');
+        }
+
+        self::assertFits($details, $initialQuantity);
+
         return new self($id, $details, $locationId, $initialQuantity, $initialQuantity, $createdBy);
     }
 
     /**
-     * An item as it was stored
+     * An item as it was stored, even past the rule: only the minimums are required
      *
-     * @throws InvalidArgumentException when a quantity is out of range
+     * @throws InvalidArgumentException when fewer than one unit was acquired or the units in force are negative
      */
     public static function restore(string $id, ItemDetails $details, string $locationId, int $quantity, int $initialQuantity, ?string $createdBy): self
     {
@@ -65,9 +93,12 @@ final class InventoryItem
      * Replaces the details and says which fields changed, before and after
      *
      * @return array<string, array{from: string|null, to: string|null}>
+     *
+     * @throws ItemValueTooHighException when the new unit value makes the units in force worth more than an amount holds
      */
     public function revise(ItemDetails $details): array
     {
+        self::assertFits($details, $this->quantity);
         $changes = $details->differencesFrom($this->details);
         $this->details = $details;
 
@@ -116,6 +147,7 @@ final class InventoryItem
      * was acquired with stay as they were, and no unit left is a retirement, never an adjustment.
      *
      * @throws MovementRefusedException
+     * @throws ItemValueTooHighException when that many units would be worth more than an amount holds
      */
     public function adjustCount(int $quantity): int
     {
@@ -125,10 +157,15 @@ final class InventoryItem
             throw MovementRefusedException::because(MovementRefusal::CountToZero);
         }
 
+        if ($quantity > self::MAX_UNITS) {
+            throw MovementRefusedException::because(MovementRefusal::CountTooHigh);
+        }
+
         if ($quantity === $this->quantity) {
             throw MovementRefusedException::because(MovementRefusal::CountUnchanged);
         }
 
+        self::assertFits($this->details, $quantity);
         $difference = $quantity - $this->quantity;
         $this->quantity = $quantity;
 
@@ -145,10 +182,22 @@ final class InventoryItem
 
     /**
      * The units in force times the unit value; null while the item is not valued, never 0
+     *
+     * @throws AmountOutOfRangeException for an item written around the module past what an integer holds
      */
     public function totalValue(): ?Money
     {
         return $this->details->unitValue?->times($this->quantity);
+    }
+
+    /**
+     * @throws ItemValueTooHighException
+     */
+    private static function assertFits(ItemDetails $details, int $quantity): void
+    {
+        if ($details->unitValue instanceof Money && ! $details->unitValue->fitsTimes($quantity)) {
+            throw ItemValueTooHighException::for($quantity, $details->unitValue);
+        }
     }
 
     /**

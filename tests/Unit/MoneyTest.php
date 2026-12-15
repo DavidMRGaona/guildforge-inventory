@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory\Tests\Unit;
 
 use InvalidArgumentException;
+use Modules\Inventory\Domain\Exceptions\AmountOutOfRangeException;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -83,5 +84,60 @@ final class MoneyTest extends TestCase
         $this->assertSame('1.234.567,05', Money::fromDecimal('1234567.05')->format(',', '.'));
         $this->assertSame('0,50', Money::fromDecimal('0.5')->format(',', '.'));
         $this->assertSame('1,234.00', Money::fromDecimal('1234')->format('.', ','));
+    }
+
+    public function test_a_product_up_to_what_an_integer_holds_is_exact(): void
+    {
+        $unit = Money::fromCents(intdiv(PHP_INT_MAX, 7));
+
+        $this->assertSame(intdiv(PHP_INT_MAX, 7) * 7, $unit->times(7)->cents);
+        $this->assertSame(0, Money::fromCents(PHP_INT_MAX)->times(0)->cents);
+    }
+
+    public function test_a_product_past_what_an_integer_holds_is_refused_never_a_float(): void
+    {
+        $this->expectException(AmountOutOfRangeException::class);
+
+        Money::fromCents(intdiv(PHP_INT_MAX, 7) + 1)->times(7);
+    }
+
+    public function test_a_negative_quantity_is_refused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Money::fromCents(100)->times(-1);
+    }
+
+    public function test_a_sum_up_to_what_an_integer_holds_is_exact(): void
+    {
+        $this->assertSame(PHP_INT_MAX, Money::fromCents(PHP_INT_MAX - 5)->plus(Money::fromCents(5))->cents);
+    }
+
+    public function test_a_sum_past_what_an_integer_holds_is_refused_never_a_float(): void
+    {
+        $this->expectException(AmountOutOfRangeException::class);
+
+        Money::fromCents(PHP_INT_MAX - 5)->plus(Money::fromCents(6));
+    }
+
+    public function test_it_fits_times_a_quantity_while_the_product_stays_within_an_amount(): void
+    {
+        $unit = Money::fromCents(intdiv(Money::MAX_CENTS, 100_000));
+
+        $this->assertTrue($unit->fitsTimes(100_000));
+        $this->assertFalse(Money::fromCents($unit->cents + 1)->fitsTimes(100_000));
+        $this->assertTrue(Money::fromCents(Money::MAX_CENTS)->fitsTimes(1));
+        $this->assertFalse(Money::fromCents(Money::MAX_CENTS)->fitsTimes(2));
+        $this->assertTrue(Money::fromCents(PHP_INT_MAX)->fitsTimes(0));
+        $this->assertFalse(Money::fromCents(1)->fitsTimes(-1));
+    }
+
+    public function test_the_largest_unit_value_for_a_quantity_still_fits(): void
+    {
+        $largest = Money::largestFitting(3);
+
+        $this->assertSame(intdiv(Money::MAX_CENTS, 3), $largest->cents);
+        $this->assertTrue($largest->fitsTimes(3));
+        $this->assertFalse(Money::fromCents($largest->cents + 1)->fitsTimes(3));
     }
 }

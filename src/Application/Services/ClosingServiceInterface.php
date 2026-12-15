@@ -53,7 +53,7 @@ interface ClosingServiceInterface
      * Copies the inventory as it stood at the end of the day, in one transaction, and leaves the
      * closing waiting for approval
      *
-     * @throws ClosingRefusedException
+     * @throws ClosingRefusedException also when the items add up past what an integer of cents holds
      * @throws InvalidArgumentException when the label is blank or too long, or the day malformed
      */
     public function close(string $label, string $closedOn, ?string $actorId): Closing;

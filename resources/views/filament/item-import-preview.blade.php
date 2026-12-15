@@ -40,10 +40,6 @@
         @if ($missingColumns === '' && $preview->repeatedColumns === [])
             <p><strong>{{ $totals }}</strong></p>
 
-            @if ($preview->totalTooHigh)
-                <p class="gf-inventory-import-error" style="font-weight: 600;">{{ __('inventory::messages.import.preview.total_too_high', ['max' => \Modules\Inventory\Filament\Actions\ImportItemsAction::maxAmount()]) }}</p>
-            @endif
-
             @if ($preview->canImport())
                 <p>{{ __('inventory::messages.import.preview.ready') }}</p>
             @elseif ($problemCount > 0)

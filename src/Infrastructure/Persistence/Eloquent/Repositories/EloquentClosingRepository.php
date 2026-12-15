@@ -14,6 +14,7 @@ use Modules\Inventory\Domain\Enums\ClosingRefusal;
 use Modules\Inventory\Domain\Enums\ClosingStatus;
 use Modules\Inventory\Domain\Exceptions\ClosingRefusedException;
 use Modules\Inventory\Domain\Repositories\ClosingRepositoryInterface;
+use Modules\Inventory\Domain\ValueObjects\CentsSum;
 use Modules\Inventory\Domain\ValueObjects\ClosedItem;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingItemModel;
@@ -151,7 +152,8 @@ final readonly class EloquentClosingRepository implements ClosingRepositoryInter
             'acquisition_type' => $item->acquisitionType,
             'acquired_on' => $item->acquiredOn?->format('Y-m-d'),
             'unit_value' => $item->unitValue?->toDecimal(),
-            'total_value_cents' => $item->totalValue()?->cents,
+            // Through CentsSum, as the closing's total: a copy may be worth more than an item may now
+            'total_value_cents' => $item->unitValue instanceof Money ? CentsSum::product($item->unitValue->cents, $item->quantity)->cents : null,
             'voucher_reference' => $item->voucherReference,
             'book_value' => $item->bookValue?->toDecimal(),
             'encumbrances' => $item->encumbrances,

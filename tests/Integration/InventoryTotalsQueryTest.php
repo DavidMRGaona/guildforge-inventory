@@ -31,7 +31,7 @@ final class InventoryTotalsQueryTest extends ModuleTestCase
         $this->assertSame(3, $totals->items);
         $this->assertSame(10, $totals->units);
         // 0.30 + 2469.10, without a floating point cent lost
-        $this->assertSame(246_940, $totals->value->cents);
+        $this->assertSame(246_940, $totals->value?->cents);
         $this->assertSame(1, $totals->unvalued);
         $this->assertSame(2, $totals->valued());
     }
@@ -45,7 +45,7 @@ final class InventoryTotalsQueryTest extends ModuleTestCase
 
         $this->assertSame(1, $totals->items);
         $this->assertSame(0, $totals->unvalued);
-        $this->assertSame('30.00', $totals->value->toDecimal());
+        $this->assertSame('30.00', $totals->value?->toDecimal());
     }
 
     public function test_nothing_found_adds_up_to_nothing(): void
@@ -54,6 +54,6 @@ final class InventoryTotalsQueryTest extends ModuleTestCase
 
         $this->assertSame(0, $totals->items);
         $this->assertSame(0, $totals->units);
-        $this->assertSame(0, $totals->value->cents);
+        $this->assertSame(0, $totals->value?->cents);
     }
 }

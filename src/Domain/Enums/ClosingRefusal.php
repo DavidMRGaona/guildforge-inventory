@@ -29,4 +29,7 @@ enum ClosingRefusal: string
 
     /** An approval is never dated after today in the display zone */
     case ApprovalInFuture = 'approval_future';
+
+    /** The items add up to more than an integer of cents holds: never stored cut or as a float */
+    case TotalOutOfRange = 'total_out_of_range';
 }

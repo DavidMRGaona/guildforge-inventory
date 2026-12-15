@@ -6,7 +6,6 @@ namespace Modules\Inventory\Filament\Support;
 
 use App\Application\Services\SiteBrandingServiceInterface;
 use Modules\Inventory\Domain\ValueObjects\CentsSum;
-use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 
@@ -62,7 +61,7 @@ final class ClosingPrintSheet
                 'location' => $item->location_name,
                 'units' => self::count($item->quantity),
                 'unitValue' => $item->unit_value === null ? self::unvalued() : ItemTexts::storedMoney($item->unit_value),
-                'value' => $item->total_value_cents === null ? self::unvalued() : self::sum(CentsSum::zero()->plus($item->total_value_cents)),
+                'value' => $item->total_value_cents === null ? self::unvalued() : ItemTexts::sum(CentsSum::zero()->plus($item->total_value_cents)),
             ];
 
             $groups[$item->category_name] = $group;
@@ -84,7 +83,7 @@ final class ClosingPrintSheet
                 'category' => (string) $category,
                 'lines' => $group['lines'],
                 'units' => self::count($group['units']),
-                'value' => $group['valued'] === 0 ? self::unvalued() : self::sum($group['value']),
+                'value' => $group['valued'] === 0 ? self::unvalued() : ItemTexts::sum($group['value']),
                 'unvalued' => $group['unvalued'],
             ];
         }
@@ -102,7 +101,7 @@ final class ClosingPrintSheet
             'groups' => $printed,
             'total' => [
                 'units' => self::count($units),
-                'value' => $valued === 0 ? self::unvalued() : self::sum($value),
+                'value' => $valued === 0 ? self::unvalued() : ItemTexts::sum($value),
             ],
             'unvalued' => $unvalued,
             'unvaluedText' => trans_choice('inventory::messages.closings.print.unvalued', $unvalued, ['count' => $unvalued]),
@@ -112,13 +111,6 @@ final class ClosingPrintSheet
     /**
      * «1.234,50 €», or «Fuera de rango» past what an integer holds
      */
-    private static function sum(CentsSum $sum): string
-    {
-        $money = $sum->money();
-
-        return $money instanceof Money ? ItemTexts::money($money) : (string) __('inventory::messages.export.out_of_range');
-    }
-
     private static function count(int $units): string
     {
         return number_format($units, 0, '', ClosingTexts::text('print.thousands'));
