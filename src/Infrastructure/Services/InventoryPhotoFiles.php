@@ -8,30 +8,28 @@ use App\Application\Impersonation\Services\ImpersonationContextInterface;
 use App\Application\Media\Services\MediaFileIdResolverInterface;
 use App\Application\Media\Services\MediaSourceRegistryInterface;
 use App\Domain\Media\ValueObjects\MediaFileId;
+use App\Infrastructure\Media\Persistence\Eloquent\Models\MediaUsageModel;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Throwable;
 
 /**
- * Deletes the photos the items let go of (inventory#24). Their folder is hidden from the media
- * library, so the core never deletes them: the module does, as the core does with the avatars it
- * replaces. A photo is deleted once the transaction around the call commits (at once outside one),
- * and only when it lies under the module's folder and nothing uses it by then: no item, so a photo
- * copied by «Código de barras» goes with the last item that lets go of it, and no media source of
- * the site, since the folder was offered for reuse before inventory#24 and another record may have
- * chosen one of its photos. Like the core's own deletion it fails closed: a source that cannot be
- * built or cannot answer keeps the photo. A rolled back change deletes nothing, an impersonation
- * deletes nothing, and a failure is logged and never reaches the save.
+ * Deletes the photos the items let go of (inventory#24), as the core does with the avatars it
+ * replaces. A photo is deleted only when nothing uses it by then: no item, so a photo copied by
+ * «Código de barras» goes with the last item that lets go of it, and nothing else on the site,
+ * since the folder was offered for reuse before inventory#24 and another record may have chosen
+ * one of its photos. That is asked of every active media source and of the core's index, whose
+ * usages of any other type keep it too: a disabled module's among them, and one the index has not
+ * caught up with. Like the core's own deletion it fails closed: without a media prefix, or with a
+ * source that cannot be built or cannot answer, the photo is kept.
  */
-final readonly class InventoryPhotoFiles
+final readonly class InventoryPhotoFiles implements ItemPhotoFilesInterface
 {
     /** The disk the photo field uploads to */
     public const string DISK = 'images';
-
-    /** Every folder of the module: nothing outside it is ever deleted */
-    public const string FOLDER = 'inventory/';
 
     public function __construct(
         private ItemRepositoryInterface $items,
@@ -78,7 +76,11 @@ final readonly class InventoryPhotoFiles
 
             if (! $this->filesystems->disk(self::DISK)->delete($storedPath)) {
                 $this->warn($storedPath, null);
+
+                return;
             }
+
+            Log::info('[Inventory] A photo nothing used any more was deleted.', ['path' => $storedPath]);
         } catch (Throwable $e) {
             $this->warn($storedPath, $e);
         }
@@ -86,12 +88,14 @@ final readonly class InventoryPhotoFiles
 
     /**
      * Whether every media source of the site, the module's own included, says it does not use the
-     * file. A source that cannot be built cannot say so; one that throws lets the throw through,
-     * so the photo is kept and the failure logged
+     * file, and the core's index keeps no usage of it but the module's own. Without a prefix the
+     * site may share its store with another one, as the core refuses then; a source that cannot be
+     * built cannot say so; one that throws lets the throw through, so the photo is kept and the
+     * failure logged
      */
     private function noMediaSourceUses(string $storedPath): bool
     {
-        $id = $this->fileIds->fromStoredPath($storedPath);
+        $id = $this->fileIds->prefix() === '' ? null : $this->fileIds->fromStoredPath($storedPath);
 
         if (! $id instanceof MediaFileId || $this->mediaSources->unresolved() !== []) {
             $this->warn($storedPath, null);
@@ -99,7 +103,12 @@ final readonly class InventoryPhotoFiles
             return false;
         }
 
-        return array_all($this->mediaSources->sources(), fn ($source) => ! $source->usesFile($id));
+        $indexedElsewhere = MediaUsageModel::query()
+            ->where('file_id', $id->value)
+            ->where('source_type', '!=', self::MEDIA_SOURCE_TYPE)
+            ->exists();
+
+        return ! $indexedElsewhere && array_all($this->mediaSources->sources(), fn ($source) => ! $source->usesFile($id));
     }
 
     private function warn(string $storedPath, ?Throwable $e): void

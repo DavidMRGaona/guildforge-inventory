@@ -15,6 +15,7 @@ use Modules\Inventory\Application\DTOs\NewItemDTO;
 use Modules\Inventory\Application\DTOs\RelocationDTO;
 use Modules\Inventory\Application\DTOs\RetirementDTO;
 use Modules\Inventory\Application\Services\AcquisitionDateRule;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Application\Services\MovementDateRule;
 use Modules\Inventory\Domain\Entities\Category;
@@ -50,7 +51,7 @@ final readonly class ItemService implements ItemServiceInterface
         private AcquisitionDateRule $acquisitionDates,
         private MovementDateRule $movementDates,
         private TimezoneServiceInterface $timezones,
-        private InventoryPhotoFiles $photos,
+        private ItemPhotoFilesInterface $photos,
         private ClosingRepositoryInterface $closings,
         private InventoryWriteLock $writeLock,
     ) {}

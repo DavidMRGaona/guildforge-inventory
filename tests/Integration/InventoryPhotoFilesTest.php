@@ -6,8 +6,11 @@ namespace Modules\Inventory\Tests\Integration;
 
 use App\Application\Impersonation\Services\ImpersonationContextInterface;
 use App\Application\Media\Contracts\MediaUsageSourceInterface;
+use App\Application\Media\Services\MediaFileIdResolverInterface;
 use App\Application\Media\Services\MediaSourceRegistryInterface;
 use App\Domain\Impersonation\Enums\ImpersonationMode;
+use App\Infrastructure\Media\Persistence\Eloquent\Models\MediaUsageModel;
+use App\Infrastructure\Media\Services\CloudinaryMediaFileIdResolver;
 use App\Infrastructure\Persistence\Eloquent\Models\EventModel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -15,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Infrastructure\Services\InventoryPhotoFiles;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
@@ -102,8 +106,96 @@ final class InventoryPhotoFilesTest extends ModuleTestCase
         $registry->shouldReceive('unresolved')->andReturn([self::class]);
         $registry->shouldReceive('sources')->andReturn([]);
         $this->app->instance(MediaSourceRegistryInterface::class, $registry);
+        $log = Log::spy();
 
         $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertExists(self::PHOTO);
+        $log->shouldHaveReceived('warning')->once()->withArgs(
+            static fn (string $message, array $context): bool => $context === ['path' => self::PHOTO, 'exception' => null],
+        );
+    }
+
+    public function test_the_module_binds_its_own_deletion(): void
+    {
+        $this->assertInstanceOf(InventoryPhotoFiles::class, $this->photos());
+    }
+
+    public function test_a_deleted_photo_is_logged_with_its_path_only(): void
+    {
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        $log = Log::spy();
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertMissing(self::PHOTO);
+        $log->shouldHaveReceived('info')->once()->withArgs(
+            static fn (string $message, array $context): bool => $context === ['path' => self::PHOTO],
+        );
+    }
+
+    public function test_a_photo_a_disabled_module_used_is_kept(): void
+    {
+        // Chosen for an announcement with 1.0.0; the module is disabled now, so no active source answers for it
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        $this->indexedUsage('announcements.announcements', 'announcements');
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertExists(self::PHOTO);
+    }
+
+    public function test_a_photo_the_index_says_anything_else_uses_is_kept(): void
+    {
+        // The index may lag behind the records: any usage it keeps but the module's own counts
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        $this->indexedUsage('events', null);
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertExists(self::PHOTO);
+    }
+
+    public function test_a_usage_of_the_module_itself_left_in_the_index_does_not_keep_the_photo(): void
+    {
+        // Refreshed by the core after the item changed: no item uses it any more
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        $this->indexedUsage(ItemPhotoFilesInterface::MEDIA_SOURCE_TYPE, 'inventory');
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertMissing(self::PHOTO);
+    }
+
+    public function test_nothing_is_deleted_without_a_media_prefix(): void
+    {
+        // As the core: a copy or staging site sharing the account must never delete another site's files
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        $this->app->instance(MediaFileIdResolverInterface::class, new CloudinaryMediaFileIdResolver(''));
+        $log = Log::spy();
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertExists(self::PHOTO);
+        $log->shouldHaveReceived('warning')->once()->withArgs(
+            static fn (string $message, array $context): bool => $context === ['path' => self::PHOTO, 'exception' => null],
+        );
+    }
+
+    public function test_a_savepoint_that_commits_inside_a_rolled_back_transaction_deletes_nothing(): void
+    {
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+
+        try {
+            DB::transaction(function (): void {
+                DB::transaction(function (): void {
+                    $this->photos()->deleteWhenUnused(self::PHOTO);
+                });
+
+                throw new RuntimeException('The outer change failed');
+            });
+        } catch (RuntimeException) {
+        }
 
         Storage::disk('images')->assertExists(self::PHOTO);
     }
@@ -220,9 +312,28 @@ final class InventoryPhotoFilesTest extends ModuleTestCase
         );
     }
 
-    private function photos(): InventoryPhotoFiles
+    private function photos(): ItemPhotoFilesInterface
     {
-        return $this->app->make(InventoryPhotoFiles::class);
+        return $this->app->make(ItemPhotoFilesInterface::class);
+    }
+
+    /**
+     * A usage the core's index keeps for the photo, as the media library wrote it
+     */
+    private function indexedUsage(string $sourceType, ?string $module): void
+    {
+        $id = $this->app->make(MediaFileIdResolverInterface::class)->fromStoredPath(self::PHOTO);
+        $this->assertNotNull($id);
+
+        MediaUsageModel::query()->create([
+            'file_id' => $id->value,
+            'source_type' => $sourceType,
+            'module' => $module,
+            'record_id' => '0193b2a4-0000-7000-8000-000000000001',
+            'role' => 'Imagen',
+            'title' => 'Un registro',
+            'is_hidden' => false,
+        ]);
     }
 
     private function impersonating(): ImpersonationContextInterface

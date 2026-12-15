@@ -14,13 +14,13 @@ use Livewire\Attributes\Locked;
 use Modules\Inventory\Application\DTOs\Barcode\BarcodeLookupResultDTO;
 use Modules\Inventory\Application\DTOs\Barcode\BookDTO;
 use Modules\Inventory\Application\Services\BarcodeLookupInterface;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\BarcodeLookupOutcome;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\Barcode;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
-use Modules\Inventory\Infrastructure\Services\InventoryPhotoFiles;
 use Throwable;
 
 /**
@@ -61,6 +61,11 @@ trait LooksUpBarcodes
      * The item being edited, never offered to itself
      */
     abstract protected function barcodeLookupExceptItemId(): ?string;
+
+    /**
+     * The photo the item holds as stored, null when adding one
+     */
+    abstract protected function photoOnRecord(): ?string;
 
     /**
      * A code the camera read: written into the field, then looked up as a typed one. Only a
@@ -132,7 +137,9 @@ trait LooksUpBarcodes
      * dropped with a notice instead of being saved as a path to nothing. The book's cover is
      * fetched now, when a book filled the form and no photo was chosen, so a form left unsaved
      * uploads nothing; one that cannot be fetched only says so, and one fetched for a save that
-     * then fails is deleted again.
+     * then fails is deleted again. So is a photo uploaded for a save the service refuses: the field
+     * stored it when the form was read, and its folder is hidden from the media library, so nobody
+     * else ever would.
      *
      * @template T
      *
@@ -164,9 +171,13 @@ trait LooksUpBarcodes
         try {
             $saved = $save($data);
         } catch (Throwable $e) {
+            $photos = app(ItemPhotoFilesInterface::class);
+
             if ($cover !== null) {
-                app(InventoryPhotoFiles::class)->deleteWhenUnused($cover);
+                $photos->deleteWhenUnused($cover);
             }
+
+            $this->discardUnsavedUpload($data['image_public_id'] ?? null, $cover, $photos);
 
             throw $e;
         }
@@ -174,6 +185,29 @@ trait LooksUpBarcodes
         $this->fetchBookCover = false;
 
         return $saved;
+    }
+
+    /**
+     * A photo the field stored for a save that did not happen: deleted unless something uses it
+     * (the item's own and the copied one never are, so they are left alone), and the field gets
+     * the item's own photo back, or none, so the next save does not send a path it would refuse
+     */
+    private function discardUnsavedUpload(mixed $photo, ?string $cover, ItemPhotoFilesInterface $photos): void
+    {
+        $own = $this->photoOnRecord();
+
+        if (! is_string($photo) || $photo === '' || $photo === $own || $photo === $cover || $photo === $this->copiedBarcodePhoto) {
+            return;
+        }
+
+        $photos->deleteWhenUnused($photo);
+        $this->data['image_public_id'] = $own === null ? [] : [(string) Str::uuid() => $own];
+
+        Notification::make()
+            ->warning()
+            ->title(InventoryItemResource::text('photo.discarded_title'))
+            ->body(InventoryItemResource::text('photo.discarded_body'))
+            ->send();
     }
 
     private function answerBarcodeLookup(BarcodeLookupResultDTO $result): void

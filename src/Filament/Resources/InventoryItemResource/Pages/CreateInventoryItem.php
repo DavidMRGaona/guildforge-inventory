@@ -62,4 +62,9 @@ final class CreateInventoryItem extends CreateRecord
     {
         return null;
     }
+
+    protected function photoOnRecord(): null
+    {
+        return null;
+    }
 }

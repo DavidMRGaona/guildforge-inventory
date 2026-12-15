@@ -7,25 +7,25 @@ namespace Modules\Inventory\Filament\Media;
 use App\Infrastructure\Media\Sources\EloquentColumnMediaSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
-use Modules\Inventory\Infrastructure\Services\InventoryPhotoFiles;
 
 /**
  * «Fotos del inventario»: the optional photo of each item, uploaded to
  * "inventory/items/<year>/<month>/" or copied from another item by «Código de barras». Hidden, as
  * the core's avatars are (inventory#24): the media library never lists the folder, never offers its
- * files for reuse and never deletes them. The module deletes a photo itself once no item uses it
- * (InventoryPhotoFiles). The source still tells the core which files the items use, every item
+ * files for reuse and never deletes them. The module deletes a photo itself once nothing uses it
+ * (ItemPhotoFilesInterface). The source still tells the core which files the items use, every item
  * counting, retired ones included, so an image chosen from the library before stays in use there.
  */
 final class InventoryItemPhotoMediaSource extends EloquentColumnMediaSource
 {
     /** Stored with each usage: never rename it */
-    public const string TYPE = 'inventory.items';
+    public const string TYPE = ItemPhotoFilesInterface::MEDIA_SOURCE_TYPE;
 
     /** Every folder of the module */
-    public const string FOLDER = InventoryPhotoFiles::FOLDER;
+    public const string FOLDER = ItemPhotoFilesInterface::FOLDER;
 
     /** Where the panel uploads photos (with the year and month below it) */
     public const string ITEMS_FOLDER = self::FOLDER.'items/';
