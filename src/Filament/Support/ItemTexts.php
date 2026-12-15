@@ -7,6 +7,7 @@ namespace Modules\Inventory\Filament\Support;
 use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\ItemCondition;
+use Modules\Inventory\Domain\Enums\RetirementReason;
 use Modules\Inventory\Domain\ValueObjects\Money;
 
 /**
@@ -41,6 +42,25 @@ final class ItemTexts
         }
 
         return $options;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function retirementReasons(): array
+    {
+        $options = [];
+
+        foreach (RetirementReason::cases() as $reason) {
+            $options[$reason->value] = self::text('movements.reasons.'.$reason->value);
+        }
+
+        return $options;
+    }
+
+    public static function retirementReason(mixed $value): string
+    {
+        return is_string($value) ? (self::retirementReasons()[$value] ?? $value) : '';
     }
 
     public static function condition(mixed $value): string

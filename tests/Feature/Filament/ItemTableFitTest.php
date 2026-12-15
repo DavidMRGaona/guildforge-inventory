@@ -44,7 +44,7 @@ final class ItemTableFitTest extends ModuleTestCase
         $this->assertCount(1, $actions);
         $group = $actions[0];
         $this->assertInstanceOf(ActionGroup::class, $group);
-        $this->assertSame([RowDetailsAction::NAME, 'edit', 'delete'], array_keys($group->getFlatActions()));
+        $this->assertSame([RowDetailsAction::NAME, 'edit', 'retire', 'relocate', 'adjustCount', 'history', 'delete'], array_keys($group->getFlatActions()));
     }
 
     public function test_secondary_columns_show_from_the_width_where_they_fit(): void

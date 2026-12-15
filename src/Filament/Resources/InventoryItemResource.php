@@ -44,6 +44,7 @@ use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInvento
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\ListInventoryItems;
 use Modules\Inventory\Filament\Support\ConfirmedDeletion;
 use Modules\Inventory\Filament\Support\ItemFormData;
+use Modules\Inventory\Filament\Support\ItemMovementActions;
 use Modules\Inventory\Filament\Support\ItemTexts;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -54,7 +55,9 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Queries\InventoryTotal
  * «Asociación → Inventario»: the association's assets, seen with `inventory.view_any` and written
  * with `inventory.manage` (InventoryItemPolicy). Every write goes through ItemServiceInterface,
  * which records each change in the item's history. Location and quantities are set when the item
- * is added and only change through movements, never from this form.
+ * is added and only change through «Dar de baja», «Trasladar» and «Ajustar recuento»
+ * (ItemMovementActions), never from this form. Movements are only read («Ver historial»): no page
+ * edits or deletes them.
  */
 final class InventoryItemResource extends BaseResource
 {
@@ -326,6 +329,10 @@ final class InventoryItemResource extends BaseResource
                 ActionGroup::make([
                     RowDetailsAction::make(),
                     EditAction::make(),
+                    ItemMovementActions::retire(),
+                    ItemMovementActions::relocate(),
+                    ItemMovementActions::adjustCount(),
+                    ItemMovementActions::history(),
                     self::deleteAction(DeleteAction::make()),
                 ]),
             ])
