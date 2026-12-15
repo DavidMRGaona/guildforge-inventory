@@ -2,7 +2,7 @@
 id: inventory.panel.import
 title: Importar el inventario desde una hoja de cálculo
 summary: Da de alta de una vez los bienes que ya tienes en un .xlsx o un .csv, con la plantilla y una vista previa antes de guardar nada.
-category: inventory
+category: association
 audience: panel
 order: 50
 keywords: [importar, importación, carga masiva, subir, hoja de cálculo, excel, xlsx, csv, plantilla, columnas, vista previa, inventario antiguo, pasar el inventario, cargar bienes, errores, filas]

@@ -2,7 +2,7 @@
 id: inventory.panel.overview
 title: 'Inventario de bienes: cómo funciona'
 summary: Para qué sirve el inventario, qué es cada ficha, quién puede hacer cada cosa y dónde están las categorías, las ubicaciones y los cierres.
-category: inventory
+category: association
 audience: panel
 order: 10
 featured: true
