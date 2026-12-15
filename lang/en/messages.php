@@ -127,6 +127,7 @@ return [
         'validation' => [
             'acquired_on' => [
                 'future' => 'The acquisition date cannot be later than today.',
+                'approved_closing' => 'The acquisition date must be later than the last approved closing (:date). If the item was forgotten then, leave it empty or set a later one and explain it in the notes.',
             ],
             'amount' => 'Write an amount of euros without a sign, with two decimals at most (for example, 12.50).',
             'not_saved' => 'Not saved: check the data, the category or the location may no longer exist.',
@@ -214,6 +215,7 @@ return [
             'validation' => [
                 'occurred_on' => [
                     'future' => 'The date cannot be later than today.',
+                    'approved_closing' => 'The date must be later than the last approved closing (:date): anything found late is recorded on the day it is found, and the note explains it.',
                 ],
             ],
             'refusals' => [
@@ -228,6 +230,105 @@ return [
             ],
         ],
         'delete_description' => 'The item and its history will be deleted for good. Only delete an item created by mistake; an item no longer owned is retired.',
+        'delete_in_closing' => 'It cannot be deleted: this item was in a closing of the inventory. If it is no longer owned, retire it.',
+    ],
+
+    'closings' => [
+        'navigation' => 'Inventory closings',
+        'model' => [
+            'singular' => 'inventory closing',
+            'plural' => 'inventory closings',
+        ],
+        'fields' => [
+            'label' => 'Label',
+            'closed_on' => 'Inventory date',
+            'status' => 'Status',
+            'approved_on' => 'Assembly date',
+            'approval_reference' => 'Minutes',
+            'closed_by' => 'Closed by',
+            'approved_by' => 'Approval recorded by',
+            'items_count' => 'Items',
+            'units_count' => 'Units',
+            'total_value' => 'Total value',
+            'unvalued_count' => 'Unvalued',
+        ],
+        'helpers' => [
+            'label' => 'For example, «Financial year 2026». It cannot repeat.',
+            'closed_on' => 'The day the inventory refers to. The items are copied as they stood at the end of that day.',
+            'approved_on' => 'The day the general assembly approved the inventory.',
+            'approval_reference' => 'For example, «Minutes of the 2027 ordinary assembly».',
+        ],
+        'statuses' => [
+            'closed' => 'Not approved',
+            'approved' => 'Approved',
+        ],
+        'nobody' => 'No author recorded',
+        'nameless' => 'An account without a public name',
+        'sections' => [
+            'closing' => 'Closing',
+            'totals' => 'Totals',
+            'totals_description' => 'The value sums only the valued items; those without a value are counted apart.',
+            'approval' => 'Approval by the assembly',
+            'items' => 'Items',
+        ],
+        'close' => [
+            'label' => 'Close the inventory',
+            'heading' => 'Close the inventory',
+            'description' => 'A copy of the items as they stood on the chosen date is kept, to present to the assembly. Until it is approved, it can be reopened to correct data and closed again.',
+            'busy' => 'A closing is waiting for approval: approve or reopen it before closing another.',
+            'submit' => 'Close the inventory',
+            'done' => 'Inventory closed',
+            'steps' => [
+                'data' => 'Label and date',
+                'preview' => 'Summary',
+            ],
+        ],
+        'preview' => [
+            'intro' => 'Closed on :date, the copy will have:',
+            'later_movements' => '{1} This item has retirements, adjustments or relocations after that date: it is copied with the units and location it had then.|[2,*] These items have retirements, adjustments or relocations after that date: they are copied with the units and location they had then.',
+            'acquired_later' => '{1} This item was acquired after that date and is left out:|[2,*] These items were acquired after that date and are left out:',
+            'more' => '{1} and :count more|[2,*] and :count more',
+            'invalid' => 'Choose a valid date in the previous step.',
+        ],
+        'reopen' => [
+            'label' => 'Reopen',
+            'heading' => 'Reopen «:label»',
+            'description' => 'The closing and its copy of the items will be deleted so you can correct data and close again. The items do not change.',
+            'confirmation' => 'I understand the closing is deleted and this cannot be undone',
+            'submit' => 'Reopen',
+            'done' => 'Closing reopened',
+        ],
+        'approve' => [
+            'label' => 'Approve',
+            'heading' => 'Approve «:label»',
+            'description' => 'Record the general assembly that approved this inventory. Once approved it cannot be reopened or changed.',
+            'confirmation' => 'I understand that once approved it cannot be reopened or changed',
+            'submit' => 'Approve',
+            'done' => 'Closing approved',
+        ],
+        'items' => [
+            'empty' => 'This closing has no items.',
+            'units' => '{1} :count unit|[2,*] :count units',
+            'unit_value' => ':value per unit',
+            'subtotal' => 'Total of «:category»',
+            'total' => 'Grand total',
+            'unknown_date' => 'Unknown acquisition date',
+            'acquired_on' => 'Acquired on :date',
+            'voucher' => 'Voucher: :reference',
+            'book_value' => 'Book value: :value',
+            'encumbrances' => 'Encumbrances: :encumbrances',
+        ],
+        'refusals' => [
+            'future' => 'The inventory date cannot be later than today.',
+            'another_unapproved' => 'A closing is waiting for approval: approve or reopen it before closing another.',
+            'not_after_approved' => 'The date must be later than that of the last approved closing (:date).',
+            'label_taken' => 'A closing already has this label.',
+            'approved' => 'This closing is approved: it cannot be reopened or changed.',
+            'approval_before_closing' => 'The assembly cannot be earlier than the inventory date (:date).',
+            'approval_future' => 'The assembly date cannot be later than today.',
+            'not_found' => 'This closing no longer exists: someone may have reopened it.',
+            'not_saved' => 'Not saved: check the data.',
+        ],
     ],
 
     'import' => [

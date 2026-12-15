@@ -13,6 +13,7 @@ use Modules\Inventory\Application\DTOs\RetirementDTO;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
+use Modules\Inventory\Domain\Exceptions\ItemInClosingException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
 use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\MovementRefusedException;
@@ -27,7 +28,8 @@ interface ItemServiceInterface
 {
     /**
      * Adds the item with every unit in force and records its acquisition, dated on the acquisition
-     * date or, when unknown, on today in the display zone
+     * date or, when unknown, on today in the display zone. A known date is never after today nor
+     * on or before the last approved closing; an unknown one is always allowed.
      *
      * @throws AcquisitionDateRefusedException
      * @throws CatalogueEntryNotFoundException when the category or the location does not exist
@@ -38,7 +40,9 @@ interface ItemServiceInterface
     /**
      * Corrects the details and records what changed, before and after: a condition change when
      * the condition is all that changed, a correction otherwise, nothing when nothing changed.
-     * The category is recorded by its name. Location and quantities are never touched here.
+     * The category is recorded by its name. Location and quantities are never touched here. A
+     * new acquisition date is only never after today: correcting it is allowed whatever the
+     * closings, since an approved one keeps the copy it made.
      *
      * @throws ItemNotFoundException
      * @throws AcquisitionDateRefusedException when the acquisition date changes to one refused
@@ -54,7 +58,7 @@ interface ItemServiceInterface
      *
      * @throws ItemNotFoundException
      * @throws MovementRefusedException
-     * @throws MovementDateRefusedException
+     * @throws MovementDateRefusedException after today or on or before the last approved closing
      * @throws InvalidArgumentException when the reason or the date is malformed, or the note too long
      */
     public function retire(string $id, RetirementDTO $data, ?string $actorId): InventoryItem;
@@ -82,9 +86,16 @@ interface ItemServiceInterface
     public function adjustCount(string $id, CountAdjustmentDTO $data, ?string $actorId): InventoryItem;
 
     /**
-     * Deletes an item made by mistake, with its movements, and releases its photo
+     * Deletes an item made by mistake, with its movements, and releases its photo. An item that
+     * was in any closing is never deleted, only retired.
      *
      * @throws ItemNotFoundException
+     * @throws ItemInClosingException
      */
     public function delete(string $id): void;
+
+    /**
+     * Whether any closing, approved or not, copied the item: it cannot be deleted then
+     */
+    public function isInAnyClosing(string $id): bool;
 }

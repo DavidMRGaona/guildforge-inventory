@@ -28,9 +28,11 @@ use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Enums\RetirementReason;
 use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
+use Modules\Inventory\Domain\Exceptions\ItemInClosingException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
 use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
 use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\ClosingRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
@@ -48,12 +50,13 @@ final readonly class ItemService implements ItemServiceInterface
         private MovementDateRule $movementDates,
         private TimezoneServiceInterface $timezones,
         private MediaFileReleaserInterface $releaser,
+        private ClosingRepositoryInterface $closings,
     ) {}
 
     public function create(NewItemDTO $data, ?string $actorId): InventoryItem
     {
         $details = $this->details($data->details);
-        $this->assertAcquisitionDateAllowed($details->acquiredOn);
+        $this->assertAcquisitionDateAllowed($this->acquisitionDates->refusal($details->acquiredOn));
 
         if (! $this->locations->find($data->locationId) instanceof Location) {
             throw CatalogueEntryNotFoundException::withId($data->locationId);
@@ -83,9 +86,10 @@ final readonly class ItemService implements ItemServiceInterface
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
             $previousImage = $item->details->imagePublicId;
 
-            // Only a new date is checked: a date stored before a rule existed never blocks the rest
+            // Only a new date is checked, and only never after today: correcting it is always
+            // allowed, since an approved closing keeps the copy it made
             if ($details->acquiredOn?->format('Y-m-d') !== $item->details->acquiredOn?->format('Y-m-d')) {
-                $this->assertAcquisitionDateAllowed($details->acquiredOn);
+                $this->assertAcquisitionDateAllowed($this->acquisitionDates->correctionRefusal($details->acquiredOn));
             }
 
             $changes = $item->revise($details);
@@ -170,7 +174,13 @@ final readonly class ItemService implements ItemServiceInterface
     public function delete(string $id): void
     {
         DB::transaction(function () use ($id): void {
+            // Locked first: a closing copying it meanwhile waits for this, or this for it
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+
+            if ($this->closings->anyHolds($id)) {
+                throw ItemInClosingException::withId($id);
+            }
+
             $this->items->delete($id);
 
             if ($item->details->imagePublicId !== null) {
@@ -205,20 +215,24 @@ final readonly class ItemService implements ItemServiceInterface
         );
     }
 
+    public function isInAnyClosing(string $id): bool
+    {
+        return $this->closings->anyHolds($id);
+    }
+
     /**
      * @throws AcquisitionDateRefusedException
      */
-    private function assertAcquisitionDateAllowed(?DateTimeImmutable $acquiredOn): void
+    private function assertAcquisitionDateAllowed(?DateRefusal $refusal): void
     {
-        $refusal = $this->acquisitionDates->refusal($acquiredOn);
-
         if ($refusal instanceof DateRefusal) {
             throw AcquisitionDateRefusedException::because($refusal);
         }
     }
 
     /**
-     * The day a movement happened, as MovementDateRule allows it
+     * The day a retirement, relocation or count adjustment happened, as MovementDateRule allows
+     * it: never after today, and after the last approved closing
      *
      * @throws MovementDateRefusedException
      * @throws InvalidArgumentException when it is not a date written as Y-m-d
