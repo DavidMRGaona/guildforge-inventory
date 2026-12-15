@@ -1,6 +1,7 @@
 /**
- * The barcode scanner of the item form in the panel. Loaded by the form only, on the create and
- * edit pages, which are the only ones the camera is open on. `scan()` opens a dialog, asks for the
+ * The barcode scanner of the item form in the panel. The core loads it (registerPanelScripts) on
+ * the create and edit pages of an item, which are the only ones the camera is open on. `scan()`
+ * rejects when the field's texts cannot be read (the page then says the scanner is not available), opens a dialog, asks for the
  * rear camera only then, reads EAN-13, EAN-8 and UPC-A codes in the page (iOS Safari has no
  * BarcodeDetector, so the reading is ZXing's) and answers with the code, or null when the dialog
  * is closed or the camera cannot be used, having said why. The camera stops as soon as a code is
@@ -124,8 +125,12 @@ function buildDialog(texts: ScannerTexts): ScannerDialog {
 
 function scan(): Promise<string | null> {
     const texts = readTexts(document.querySelector('[data-inventory-barcode-scanner]'));
-    // Without its texts, or with a dialog already open, nothing opens
-    if (texts === null || open) {
+    // Without its texts the dialog cannot say anything: the page tells the person instead
+    if (texts === null) {
+        return Promise.reject(new Error('The scanner texts are missing'));
+    }
+    // A dialog already open: nothing more opens
+    if (open) {
         return Promise.resolve(null);
     }
 

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Modules\Inventory\Tests\Feature\Filament;
 
 use App\Application\Media\Services\MediaFileReleaserInterface;
+use App\Application\Modules\Services\ModulePanelScriptsInterface;
 use App\Filament\Impersonation\ReadsOnly;
+use App\Infrastructure\Modules\Services\ModulePanelScripts;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +25,7 @@ use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\CreateInventoryItem;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInventoryItem;
+use Modules\Inventory\Filament\Support\BarcodeScannerAsset;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
@@ -103,23 +107,42 @@ final class ItemBarcodeFormTest extends ModuleTestCase
         $this->assertFileExists(dirname(__DIR__, 3).'/'.$scripts[0]->entry);
     }
 
-    public function test_the_form_writes_the_texts_but_no_script_of_its_own(): void
+    public function test_the_core_loads_the_scanner_on_the_create_and_edit_pages_only(): void
     {
         $this->registerWithPanelMiddleware();
         $item = $this->anItem();
 
+        $builds = sys_get_temp_dir().'/inventory-builds-'.bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($builds.'/inventory');
+        $this->beforeApplicationDestroyed(static fn (): bool => File::deleteDirectory($builds));
+        File::put($builds.'/inventory/manifest.json', (string) json_encode([
+            'resources/js/panel/barcodeScanner.ts' => ['file' => 'assets/abc12345.js', 'isEntry' => true],
+        ]));
+
+        // The core's own registry, over a build of the test's own: the real one is never read
+        $scripts = new ModulePanelScripts($builds, $builds.'/hot');
+        $scripts->register('inventory', (new InventoryServiceProvider($this->app))->registerPanelScripts());
+        $this->app->instance(ModulePanelScriptsInterface::class, $scripts);
+
+        $tag = '<script type="module" src="/build/modules/inventory/assets/abc12345.js"></script>';
+
         foreach ([InventoryItemResource::getUrl('create'), InventoryItemResource::getUrl('edit', ['record' => $item])] as $url) {
-            $this->get($url)
-                ->assertOk()
-                ->assertSee('data-inventory-barcode-scanner', escape: false)
-                ->assertDontSee('/build/modules/inventory/', escape: false)
-                ->assertDontSee('barcodeScanner', escape: false);
+            $html = (string) $this->get($url)->assertOk()->assertSee($tag, escape: false)->getContent();
+            $this->assertSame(1, substr_count($html, $tag));
         }
+
+        $this->get(InventoryItemResource::getUrl('index'))
+            ->assertOk()
+            ->assertDontSee('/build/modules/inventory/', escape: false);
     }
 
-    public function test_the_field_carries_the_texts_the_dialog_needs(): void
+    public function test_the_field_carries_the_texts_the_dialog_needs_escaped_once(): void
     {
         $this->registerWithPanelMiddleware();
+        $awkward = 'a "b" <c> & d\'e';
+        foreach (['es', 'en'] as $locale) {
+            app('translator')->addLines(['messages.items.barcode.scanner.title' => $awkward], $locale, 'inventory');
+        }
 
         $html = $this->get(InventoryItemResource::getUrl('create'))->assertOk()->getContent();
         $this->assertIsString($html);
@@ -127,10 +150,19 @@ final class ItemBarcodeFormTest extends ModuleTestCase
 
         $texts = json_decode(html_entity_decode($matches[1]), true, flags: JSON_THROW_ON_ERROR);
         $this->assertIsArray($texts);
+        $this->assertSame($awkward, $texts['title']);
         $this->assertEqualsCanonicalizing(
             ['title', 'hint', 'close', 'insecure', 'unsupported', 'denied', 'no_camera', 'failed'],
             array_keys($texts),
         );
+    }
+
+    public function test_the_click_handler_reports_a_scanner_that_cannot_start(): void
+    {
+        $handler = BarcodeScannerAsset::clickHandler();
+
+        $this->assertStringContainsString('.catch(() => $wire.scannerUnavailable())', $handler);
+        $this->assertStringContainsString(': $wire.scannerUnavailable()', $handler);
     }
 
     public function test_a_typed_code_is_kept_in_its_normal_form(): void

@@ -406,7 +406,7 @@ final class InventoryItemResource extends BaseResource
      * «Código de barras»: typed (a USB or Bluetooth reader types it too, ending with Enter, which
      * only leaves the field instead of saving) or read with the camera through «Escanear». Either
      * way the page looks it up on the server (LooksUpBarcodes). The scanner is a script of the
-     * module, loaded with the form and so on these two pages only; without it, or without a
+     * module, which the core loads on these two pages only (registerPanelScripts); without it, or without a
      * camera, the field still takes the code typed.
      */
     private static function barcodeInput(): TextInput

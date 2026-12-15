@@ -21,12 +21,12 @@ final class BarcodeScannerAsset
     /**
      * What «Escanear» runs in the browser: the scanner answers with the code read (or nothing,
      * when closed or refused, having said why), and the page looks it up on the server. Without
-     * the script the page says the scanner is not available.
+     * the script, or when it cannot read its texts, the page says the scanner is not available.
      */
     public static function clickHandler(): string
     {
         return sprintf(
-            'window.%1$s ? window.%1$s.scan().then((code) => { if (code) { $wire.lookUpBarcode(code) } }) : $wire.scannerUnavailable()',
+            'window.%1$s ? window.%1$s.scan().then((code) => { if (code) { $wire.lookUpBarcode(code) } }).catch(() => $wire.scannerUnavailable()) : $wire.scannerUnavailable()',
             self::GLOBAL,
         );
     }
