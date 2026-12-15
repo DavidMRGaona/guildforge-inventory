@@ -8,27 +8,33 @@ use App\Application\Media\Contracts\MediaUsageSourceInterface;
 use App\Application\Modules\DTOs\PermissionDTO;
 use App\Modules\ModuleServiceProvider;
 use Modules\Inventory\Application\Services\CategoryServiceInterface;
+use Modules\Inventory\Application\Services\ClosingServiceInterface;
 use Modules\Inventory\Application\Services\ItemImportServiceInterface;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Application\Services\LocationServiceInterface;
 use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\ClosingRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use Modules\Inventory\Filament\Media\InventoryItemPhotoMediaSource;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentCategoryRepository;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentClosingRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentItemRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentLocationRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentMovementRepository;
 use Modules\Inventory\Infrastructure\Services\CategoryService;
+use Modules\Inventory\Infrastructure\Services\ClosingService;
 use Modules\Inventory\Infrastructure\Services\Import\ItemImportService;
 use Modules\Inventory\Infrastructure\Services\Import\ItemImportSpreadsheet;
 use Modules\Inventory\Infrastructure\Services\ItemService;
 use Modules\Inventory\Infrastructure\Services\LocationService;
 use Modules\Inventory\Policies\InventoryCategoryPolicy;
+use Modules\Inventory\Policies\InventoryClosingPolicy;
 use Modules\Inventory\Policies\InventoryItemPolicy;
 use Modules\Inventory\Policies\InventoryLocationPolicy;
 
@@ -58,6 +64,8 @@ final class InventoryServiceProvider extends ModuleServiceProvider
         $this->app->bind(ItemImportServiceInterface::class, ItemImportService::class);
         // Per request: the dialog reads the same upload several times in one request
         $this->app->scoped(ItemImportSpreadsheet::class);
+        $this->app->bind(ClosingRepositoryInterface::class, EloquentClosingRepository::class);
+        $this->app->bind(ClosingServiceInterface::class, ClosingService::class);
     }
 
     /**
@@ -69,6 +77,7 @@ final class InventoryServiceProvider extends ModuleServiceProvider
             InventoryCategoryModel::class => InventoryCategoryPolicy::class,
             InventoryLocationModel::class => InventoryLocationPolicy::class,
             InventoryItemModel::class => InventoryItemPolicy::class,
+            InventoryClosingModel::class => InventoryClosingPolicy::class,
         ];
     }
 

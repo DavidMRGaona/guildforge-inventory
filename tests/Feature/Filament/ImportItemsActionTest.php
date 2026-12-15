@@ -39,6 +39,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCatego
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
+use Modules\Inventory\Tests\Support\CreatesInventoryClosings;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\WritesImportFiles;
 use PDOException;
@@ -53,6 +54,7 @@ use Tests\Support\Modules\ModuleTestCase;
 final class ImportItemsActionTest extends ModuleTestCase
 {
     use ActsWithInventoryPermissions;
+    use CreatesInventoryClosings;
     use CreatesInventoryItems;
     use InteractsWithModulePanel;
     use WritesImportFiles;
@@ -299,6 +301,23 @@ final class ImportItemsActionTest extends ModuleTestCase
                 ->persistent());
 
         $this->assertSame([], $this->temporaryUploads());
+    }
+
+    public function test_an_import_on_a_day_the_inventory_is_closed_names_the_closing_day(): void
+    {
+        $this->aClosing(['closed_on' => '2026-06-15', 'label' => 'Cierre de hoy']);
+
+        Livewire::test(ListInventoryItems::class)
+            ->callAction(ImportItemsAction::NAME, data: ['file' => $this->upload([$this->importRow()])])
+            ->assertNotified(Notification::make()
+                ->warning()
+                ->title(__('inventory::messages.import.notifications.not_imported_title'))
+                ->body(__('inventory::messages.import.notifications.not_imported_date_body', [
+                    'reason' => __('inventory::messages.items.movements.validation.occurred_on.closed', ['date' => '15/06/2026']),
+                ]))
+                ->persistent());
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
     }
 
     public function test_a_file_too_large_is_refused_with_the_size_the_import_takes(): void

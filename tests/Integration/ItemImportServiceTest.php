@@ -15,6 +15,7 @@ use Modules\Inventory\Application\DTOs\Import\ItemImportProblemDTO;
 use Modules\Inventory\Application\DTOs\Import\ItemImportResultDTO;
 use Modules\Inventory\Application\Services\ItemImportServiceInterface;
 use Modules\Inventory\Domain\Entities\Movement;
+use Modules\Inventory\Domain\Enums\DateRefusal;
 use Modules\Inventory\Domain\Enums\ImportColumn;
 use Modules\Inventory\Domain\Enums\ImportProblem;
 use Modules\Inventory\Domain\Exceptions\ItemImportFailedException;
@@ -25,6 +26,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemMo
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentMovementRepository;
+use Modules\Inventory\Tests\Support\CreatesInventoryClosings;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\WritesImportFiles;
 use PDOException;
@@ -38,6 +40,7 @@ use Tests\Support\Modules\ModuleTestCase;
  */
 final class ItemImportServiceTest extends ModuleTestCase
 {
+    use CreatesInventoryClosings;
     use CreatesInventoryItems;
     use WritesImportFiles;
 
@@ -144,6 +147,29 @@ final class ItemImportServiceTest extends ModuleTestCase
         // The day of the import, not the acquisition date: the movement records the registration
         $this->assertSame('2026-06-15', $movement->occurred_on->format('Y-m-d'));
         $this->assertSame($actor->id, $movement->actor_id);
+    }
+
+    public function test_nothing_is_imported_on_a_day_the_inventory_is_closed_approved_or_not(): void
+    {
+        // Closed today, not approved yet: the imported movements would be dated on it
+        $this->aClosing(['closed_on' => '2026-06-15', 'label' => 'Cierre de hoy']);
+
+        $this->assertSame(DateRefusal::Closed, $this->preview([$this->importRow()])->importDateRefusal);
+        $result = $this->importAll([$this->importRow()]);
+
+        $this->assertFalse($result->imported);
+        $this->assertSame(DateRefusal::Closed, $result->preview->importDateRefusal);
+        $this->assertSame(0, InventoryItemModel::query()->count());
+    }
+
+    public function test_acquisition_dates_before_a_closing_are_imported_after_it(): void
+    {
+        $this->aClosing(['closed_on' => '2025-12-31']);
+
+        $result = $this->importAll([$this->importRow(['Fecha de adquisición' => '2019-03-05'])]);
+
+        $this->assertTrue($result->imported);
+        $this->assertSame('2019-03-05', InventoryItemModel::query()->sole()->acquired_on?->format('Y-m-d'));
     }
 
     public function test_items_without_a_value_or_a_date_are_imported_as_unknown(): void

@@ -22,15 +22,18 @@ use Modules\Inventory\Application\Services\MovementDateRule;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Entities\Movement;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
+use Modules\Inventory\Domain\Enums\DateRefusal;
 use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Exceptions\CatalogueNameTakenException;
 use Modules\Inventory\Domain\Exceptions\ItemImportFailedException;
+use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\InventoryWriteLock;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
 
@@ -43,6 +46,7 @@ final readonly class ItemImportService implements ItemImportServiceInterface
         private LocationServiceInterface $locations,
         private MovementDateRule $movementDates,
         private TimezoneServiceInterface $timezones,
+        private InventoryWriteLock $writeLock,
     ) {}
 
     public function preview(SpreadsheetDTO $sheet): ItemImportPreviewDTO
@@ -63,6 +67,14 @@ final readonly class ItemImportService implements ItemImportServiceInterface
 
         try {
             DB::transaction(function () use ($rows, $today, $actorId): void {
+                // Checked again with no closing made meanwhile: one made since the preview refuses it
+                $this->writeLock->forWriting();
+                $refusal = $this->movementDates->refusal($today);
+
+                if ($refusal instanceof DateRefusal) {
+                    throw MovementDateRefusedException::because($refusal);
+                }
+
                 $categoryIds = $this->catalogueIds($rows, 'category');
                 $locationIds = $this->catalogueIds($rows, 'location');
 
@@ -70,6 +82,19 @@ final readonly class ItemImportService implements ItemImportServiceInterface
                     $this->write($row, $categoryIds, $locationIds, $today, $actorId);
                 }
             });
+        } catch (MovementDateRefusedException $refused) {
+            // Closed meanwhile: the preview says why, as it would have had it been closed before
+            return new ItemImportResultDTO(false, new ItemImportPreviewDTO(
+                problems: $preview->problems,
+                missingColumns: $preview->missingColumns,
+                repeatedColumns: $preview->repeatedColumns,
+                unknownColumns: $preview->unknownColumns,
+                newCategories: $preview->newCategories,
+                newLocations: $preview->newLocations,
+                totals: $preview->totals,
+                importDateRefusal: $refused->reason,
+                totalTooHigh: $preview->totalTooHigh,
+            ));
         } catch (QueryException|CatalogueNameTakenException|CatalogueEntryNotFoundException $exception) {
             // Rolled back: nothing of the file was kept
             throw ItemImportFailedException::after($exception);

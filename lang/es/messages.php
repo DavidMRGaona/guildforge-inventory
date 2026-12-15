@@ -127,6 +127,7 @@ return [
         'validation' => [
             'acquired_on' => [
                 'future' => 'La fecha de adquisición no puede ser posterior a hoy.',
+                'closed' => 'El inventario está cerrado a :date: la fecha de adquisición tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir; si no, deja la fecha vacía o pon una posterior y cuéntalo en las notas.',
             ],
             'amount' => 'Escribe un importe en euros sin signo, con dos decimales como mucho (por ejemplo, 12,50).',
             'not_saved' => 'No se ha guardado: revisa los datos, puede que la categoría o la ubicación ya no exista.',
@@ -214,6 +215,7 @@ return [
             'validation' => [
                 'occurred_on' => [
                     'future' => 'La fecha no puede ser posterior a hoy.',
+                    'closed' => 'El inventario está cerrado a :date: la fecha tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir para anotarlo; si no, anótalo con el día en que se descubre y explícalo en la nota.',
                 ],
             ],
             'refusals' => [
@@ -228,6 +230,105 @@ return [
             ],
         ],
         'delete_description' => 'El bien y su historial se borrarán para siempre. Borra solo una ficha creada por error; un bien que ya no se tiene se da de baja.',
+        'delete_in_closing' => 'No se puede borrar: este bien estuvo en un cierre del inventario. Si ya no se tiene, dalo de baja.',
+    ],
+
+    'closings' => [
+        'navigation' => 'Cierres del inventario',
+        'model' => [
+            'singular' => 'cierre del inventario',
+            'plural' => 'cierres del inventario',
+        ],
+        'fields' => [
+            'label' => 'Etiqueta',
+            'closed_on' => 'Fecha del inventario',
+            'status' => 'Estado',
+            'approved_on' => 'Fecha de la asamblea',
+            'approval_reference' => 'Acta',
+            'closed_by' => 'Cerrado por',
+            'approved_by' => 'Aprobación anotada por',
+            'items_count' => 'Bienes',
+            'units_count' => 'Unidades',
+            'total_value' => 'Valor total',
+            'unvalued_count' => 'Sin valorar',
+        ],
+        'helpers' => [
+            'label' => 'Por ejemplo, «Ejercicio 2026». No puede repetirse.',
+            'closed_on' => 'El día al que se refiere el inventario. Se copian los bienes tal como estaban al terminar ese día.',
+            'approved_on' => 'El día en que la asamblea general aprobó el inventario.',
+            'approval_reference' => 'Por ejemplo, «Acta de la asamblea ordinaria de 2027».',
+        ],
+        'statuses' => [
+            'closed' => 'Sin aprobar',
+            'approved' => 'Aprobado',
+        ],
+        'nobody' => 'Sin autor registrado',
+        'nameless' => 'Una cuenta sin nombre público',
+        'sections' => [
+            'closing' => 'Cierre',
+            'totals' => 'Totales',
+            'totals_description' => 'El valor suma solo los bienes valorados; los que no tienen valor se cuentan aparte.',
+            'approval' => 'Aprobación en asamblea',
+            'items' => 'Bienes',
+        ],
+        'close' => [
+            'label' => 'Cerrar inventario',
+            'heading' => 'Cerrar el inventario',
+            'description' => 'Se guarda una copia de los bienes tal como estaban en la fecha elegida, para presentarla a la asamblea. Hasta que se apruebe, se puede reabrir para corregir datos y volver a cerrar.',
+            'busy' => 'Ya hay un cierre sin aprobar: apruébalo o reábrelo antes de cerrar otro.',
+            'submit' => 'Cerrar inventario',
+            'done' => 'Inventario cerrado',
+            'steps' => [
+                'data' => 'Etiqueta y fecha',
+                'preview' => 'Resumen',
+            ],
+        ],
+        'preview' => [
+            'intro' => 'Al cerrar a :date, la copia tendrá:',
+            'later_movements' => '{1} Este bien tiene bajas, ajustes o traslados posteriores a esa fecha: se copia con las unidades y la ubicación que tenía entonces.|[2,*] Estos bienes tienen bajas, ajustes o traslados posteriores a esa fecha: se copian con las unidades y la ubicación que tenían entonces.',
+            'acquired_later' => '{1} Este bien se adquirió después de esa fecha y queda fuera:|[2,*] Estos bienes se adquirieron después de esa fecha y quedan fuera:',
+            'more' => '{1} y :count más|[2,*] y :count más',
+            'invalid' => 'Elige una fecha válida en el paso anterior.',
+        ],
+        'reopen' => [
+            'label' => 'Reabrir',
+            'heading' => 'Reabrir «:label»',
+            'description' => 'El cierre y su copia de los bienes se borrarán para que puedas corregir datos y volver a cerrar. Los bienes no cambian.',
+            'confirmation' => 'Entiendo que el cierre se borra y no se puede deshacer',
+            'submit' => 'Reabrir',
+            'done' => 'Cierre reabierto',
+        ],
+        'approve' => [
+            'label' => 'Aprobar',
+            'heading' => 'Aprobar «:label»',
+            'description' => 'Anota la asamblea general que aprobó este inventario. Una vez aprobado no se puede reabrir ni cambiar.',
+            'confirmation' => 'Entiendo que una vez aprobado no se puede reabrir ni cambiar',
+            'submit' => 'Aprobar',
+            'done' => 'Cierre aprobado',
+        ],
+        'items' => [
+            'empty' => 'Este cierre no tiene bienes.',
+            'units' => '{1} :count unidad|[2,*] :count unidades',
+            'unit_value' => ':value por unidad',
+            'subtotal' => 'Total de «:category»',
+            'total' => 'Total general',
+            'unknown_date' => 'Fecha de adquisición desconocida',
+            'acquired_on' => 'Adquirido el :date',
+            'voucher' => 'Justificante: :reference',
+            'book_value' => 'Valor contable: :value',
+            'encumbrances' => 'Cargas: :encumbrances',
+        ],
+        'refusals' => [
+            'future' => 'La fecha del inventario no puede ser posterior a hoy.',
+            'another_unapproved' => 'Ya hay un cierre sin aprobar: apruébalo o reábrelo antes de cerrar otro.',
+            'not_after_approved' => 'La fecha tiene que ser posterior a la del último cierre aprobado (:date).',
+            'label_taken' => 'Ya hay un cierre con esta etiqueta.',
+            'approved' => 'Este cierre está aprobado: no se puede reabrir ni cambiar.',
+            'approval_before_closing' => 'La asamblea no puede ser anterior a la fecha del inventario (:date).',
+            'approval_future' => 'La fecha de la asamblea no puede ser posterior a hoy.',
+            'not_found' => 'Este cierre ya no existe: puede que otra persona lo haya reabierto.',
+            'not_saved' => 'No se ha guardado: revisa los datos.',
+        ],
     ],
 
     'import' => [

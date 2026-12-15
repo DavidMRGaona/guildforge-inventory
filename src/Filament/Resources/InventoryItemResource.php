@@ -36,6 +36,7 @@ use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\ItemCondition;
+use Modules\Inventory\Domain\Exceptions\ItemInClosingException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
@@ -229,7 +230,8 @@ final class InventoryItemResource extends BaseResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with(['category', 'location']))
+            // Whether a closing copied each row, read with the page so the deletion asks no more
+            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with(['category', 'location'])->withExists('closingCopies'))
             ->description(static fn (HasTable $livewire): string => self::totals($livewire))
             ->columns([
                 TextColumn::make('name')
@@ -340,6 +342,10 @@ final class InventoryItemResource extends BaseResource
             ->defaultSort('name');
     }
 
+    /**
+     * Only for an item made by mistake: hidden once any closing copied it, and the service checks
+     * again, so one closed while the dialog was open only gets the refusal notice
+     */
     public static function deleteAction(DeleteAction $action): DeleteAction
     {
         return ConfirmedDeletion::configure(
@@ -350,11 +356,22 @@ final class InventoryItemResource extends BaseResource
                     app(ItemServiceInterface::class)->delete($id);
                 } catch (ItemNotFoundException) {
                     // Deleted meanwhile: what was asked is done
+                } catch (ItemInClosingException) {
+                    return false;
                 }
 
                 return true;
             },
-        );
+        )
+            ->hidden(static function (Model $record): bool {
+                // Read with the list's rows; the edit page asks the service
+                $preloaded = $record->getAttribute('closing_copies_exists');
+
+                return $preloaded !== null
+                    ? (bool) $preloaded
+                    : app(ItemServiceInterface::class)->isInAnyClosing((string) $record->getKey());
+            })
+            ->failureNotificationTitle(self::text('delete_in_closing'));
     }
 
     public static function getPages(): array
@@ -390,8 +407,9 @@ final class InventoryItemResource extends BaseResource
     }
 
     /**
-     * The acquisition date as AcquisitionDateRule allows it; the date the item already has is
-     * never checked again
+     * The acquisition date as AcquisitionDateRule allows it: for a new item, after the last
+     * closing too, approved or not; for one that exists, only never after today. The date the item
+     * already has is never checked again
      */
     private static function acquisitionDateRule(?Model $record): Closure
     {
@@ -409,10 +427,11 @@ final class InventoryItemResource extends BaseResource
                 return;
             }
 
-            $refusal = app(AcquisitionDateRule::class)->refusal($date);
+            $rule = app(AcquisitionDateRule::class);
+            $refusal = $record instanceof Model ? $rule->correctionRefusal($date) : $rule->refusal($date);
 
             if ($refusal !== null) {
-                $fail(self::text('validation.acquired_on.'.$refusal->value));
+                $fail(ItemTexts::dateRefusal('validation.acquired_on', $refusal));
             }
         };
     }

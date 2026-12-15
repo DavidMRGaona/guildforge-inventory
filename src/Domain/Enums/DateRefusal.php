@@ -11,4 +11,11 @@ enum DateRefusal: string
 {
     /** After today in the display zone */
     case Future = 'future';
+
+    /**
+     * On or before the day of the last closing, approved or not: the inventory is closed then,
+     * and what was copied and what the inventory says now always agree. Recording something
+     * earlier needs a closing not approved yet reopened.
+     */
+    case Closed = 'closed';
 }
