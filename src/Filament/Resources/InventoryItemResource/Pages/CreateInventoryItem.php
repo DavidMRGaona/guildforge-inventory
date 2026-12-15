@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
+use App\Filament\Concerns\HasKnowledgeGuideAction;
 use App\Http\Middleware\AllowCameraOnThisPage;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
@@ -15,6 +17,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemMo
 
 final class CreateInventoryItem extends CreateRecord
 {
+    use HasKnowledgeGuideAction;
     use LooksUpBarcodes;
     use SavesThroughItemService;
 
@@ -22,6 +25,14 @@ final class CreateInventoryItem extends CreateRecord
 
     /** «Escanear» reads the barcode with the camera: open on this page only */
     protected static string|array $routeMiddleware = [AllowCameraOnThisPage::class];
+
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return array_filter([$this->knowledgeGuideAction('inventory.panel.items')]);
+    }
 
     /**
      * Through the service, which records the acquisition in the same transaction; with the

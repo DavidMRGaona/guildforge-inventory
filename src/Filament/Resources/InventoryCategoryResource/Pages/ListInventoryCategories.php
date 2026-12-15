@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryCategoryResource\Pages;
 
+use App\Filament\Concerns\HasKnowledgeGuideAction;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -11,6 +12,8 @@ use Modules\Inventory\Filament\Resources\InventoryCategoryResource;
 
 final class ListInventoryCategories extends ListRecords
 {
+    use HasKnowledgeGuideAction;
+
     protected static string $resource = InventoryCategoryResource::class;
 
     /**
@@ -18,6 +21,6 @@ final class ListInventoryCategories extends ListRecords
      */
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()];
+        return array_filter([CreateAction::make(), $this->knowledgeGuideAction('inventory.panel.overview')]);
     }
 }

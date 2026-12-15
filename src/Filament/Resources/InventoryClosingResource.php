@@ -48,9 +48,13 @@ final class InventoryClosingResource extends BaseResource
         return PanelNavigationGroup::Association->getLabel();
     }
 
-    public static function getNavigationParentItem(): string
+    /**
+     * Under «Inventario» for whoever sees the items; on its own for whoever may only close, since
+     * Filament hides an entry whose parent is not shown
+     */
+    public static function getNavigationParentItem(): ?string
     {
-        return InventoryItemResource::getNavigationLabel();
+        return InventoryItemResource::canViewAny() ? InventoryItemResource::getNavigationLabel() : null;
     }
 
     public static function getNavigationLabel(): string

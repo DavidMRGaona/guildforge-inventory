@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryLocationResource\Pages;
 
+use App\Filament\Concerns\HasKnowledgeGuideAction;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +18,17 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 
 final class CreateInventoryLocation extends CreateRecord
 {
+    use HasKnowledgeGuideAction;
+
     protected static string $resource = InventoryLocationResource::class;
+
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return array_filter([$this->knowledgeGuideAction('inventory.panel.overview')]);
+    }
 
     /**
      * Through the service, which trims the name, checks it again and puts the new location last
