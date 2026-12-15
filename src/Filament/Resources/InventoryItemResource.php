@@ -43,6 +43,7 @@ use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\CreateInven
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInventoryItem;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\ListInventoryItems;
 use Modules\Inventory\Filament\Support\ConfirmedDeletion;
+use Modules\Inventory\Filament\Support\ItemFormData;
 use Modules\Inventory\Filament\Support\ItemTexts;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -66,9 +67,6 @@ final class InventoryItemResource extends BaseResource
         'image/png' => 'png',
         'image/webp' => 'webp',
     ];
-
-    /** What a `decimal(12,2)` column holds */
-    private const string MAX_AMOUNT = '9999999999.99';
 
     protected static ?string $model = InventoryItemModel::class;
 
@@ -412,17 +410,23 @@ final class InventoryItemResource extends BaseResource
     }
 
     /**
-     * Euros with two decimals at most, never negative; empty means unknown
+     * Euros with two decimals at most, never negative; empty means unknown. Checked as Money reads
+     * it, so a value the browser takes as a number but is no amount («.5», «+5», «-0») is refused
+     * on the field
      */
     private static function amountInput(string $name): TextInput
     {
         return TextInput::make($name)
             ->label(self::text('fields.'.$name))
             ->numeric()
-            ->minValue(0)
-            ->maxValue(self::MAX_AMOUNT)
             ->step('0.01')
-            ->rule('decimal:0,2')
+            ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
+                $amount = ItemFormData::amount($value);
+
+                if ($amount !== null && ! Money::isDecimal($amount)) {
+                    $fail(self::text('validation.amount'));
+                }
+            })
             ->suffix('€');
     }
 

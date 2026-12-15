@@ -128,6 +128,7 @@ return [
             'acquired_on' => [
                 'future' => 'La fecha de adquisición no puede ser posterior a hoy.',
             ],
+            'amount' => 'Escribe un importe en euros sin signo, con dos decimales como mucho (por ejemplo, 12,50).',
             'not_saved' => 'No se ha guardado: revisa los datos, puede que la categoría o la ubicación ya no exista.',
         ],
         'delete_description' => 'El bien y su historial se borrarán para siempre. Borra solo una ficha creada por error; un bien que ya no se tiene se da de baja.',

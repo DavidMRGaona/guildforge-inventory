@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Modules\Inventory\Tests\Support;
 
 use App\Application\Media\Services\MediaFileReleaserInterface;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Remembers every path released instead of queueing its check
+ * Remembers every path released, once the transaction around the release commits, as the core's
+ * releaser queues its check: a change rolled back releases nothing
  */
 final class RecordingMediaFileReleaser implements MediaFileReleaserInterface
 {
@@ -16,6 +18,8 @@ final class RecordingMediaFileReleaser implements MediaFileReleaserInterface
 
     public function release(string $storedPath): void
     {
-        $this->released[] = $storedPath;
+        DB::afterCommit(function () use ($storedPath): void {
+            $this->released[] = $storedPath;
+        });
     }
 }

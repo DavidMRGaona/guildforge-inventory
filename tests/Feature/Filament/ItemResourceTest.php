@@ -21,6 +21,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMoveme
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -205,6 +206,58 @@ final class ItemResourceTest extends ModuleTestCase
         $this->assertSame(0, InventoryItemModel::query()->count());
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function malformedAmounts(): array
+    {
+        $cases = [];
+
+        foreach (['unit_value', 'book_value'] as $field) {
+            foreach (['.5', '5.', '+5', '-0', '-0.00'] as $amount) {
+                $cases[$field.' '.$amount] = [$field, $amount];
+            }
+        }
+
+        return $cases;
+    }
+
+    /**
+     * A number the browser takes but no amount of euros: refused on the field, as Money would
+     */
+    #[DataProvider('malformedAmounts')]
+    public function test_an_amount_written_any_other_way_is_refused_on_its_field_when_adding(string $field, string $amount): void
+    {
+        Livewire::test(CreateInventoryItem::class)
+            ->fillForm([
+                'name' => 'Mesa',
+                'category_id' => $this->category->id,
+                'location_id' => $this->location->id,
+                'initial_quantity' => 1,
+                $field => $amount,
+            ])
+            ->call('create')
+            ->assertHasFormErrors([$field]);
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+    }
+
+    #[DataProvider('malformedAmounts')]
+    public function test_an_amount_written_any_other_way_is_refused_on_its_field_when_editing(string $field, string $amount): void
+    {
+        $item = $this->anItem(['unit_value' => '10.00', 'book_value' => '8.00']);
+
+        Livewire::test(EditInventoryItem::class, ['record' => $item->getKey()])
+            ->fillForm([$field => $amount])
+            ->call('save')
+            ->assertHasFormErrors([$field]);
+
+        $item->refresh();
+        $this->assertSame('10.00', $item->unit_value);
+        $this->assertSame('8.00', $item->book_value);
+        $this->assertSame(0, InventoryMovementModel::query()->count());
+    }
+
     public function test_at_least_one_unit_is_added(): void
     {
         Livewire::test(CreateInventoryItem::class)
@@ -312,6 +365,21 @@ final class ItemResourceTest extends ModuleTestCase
             ->filterTable('missing', 'value')
             ->assertSee('1 bien · 10 unidades · 1 sin valorar')
             ->assertDontSee('0,00 €');
+    }
+
+    public function test_the_totals_follow_the_search(): void
+    {
+        $this->anItem(['name' => 'Sillas', 'quantity' => 4, 'unit_value' => '12.50']);
+        $this->anItem(['name' => 'Mesa grande', 'quantity' => 1, 'unit_value' => '1200']);
+        $this->anItem(['name' => 'Mesa pequeña', 'quantity' => 2]);
+
+        Livewire::test(ListInventoryItems::class)
+            ->assertSee('3 bienes · 7 unidades · Valor: 1.250,00 € · 1 sin valorar')
+            ->searchTable('Mesa')
+            ->assertSee('2 bienes · 3 unidades · Valor: 1.200,00 € · 1 sin valorar')
+            ->searchTable('Sillas')
+            ->assertSee('1 bien · 4 unidades · Valor: 50,00 €')
+            ->assertDontSee('sin valorar');
     }
 
     public function test_an_unvalued_item_reads_as_such_in_the_list(): void

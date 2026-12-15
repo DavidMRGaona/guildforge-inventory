@@ -6,9 +6,12 @@ namespace Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\ItemCondition;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
@@ -30,6 +33,12 @@ final readonly class EloquentItemRepository implements ItemRepositoryInterface
         return $model instanceof InventoryItemModel ? $this->toEntity($model) : null;
     }
 
+    /**
+     * The service checks first that the category and location exist; one deleted right after is
+     * stopped here by the foreign key and reported the same way, never as a database error
+     *
+     * @throws CatalogueEntryNotFoundException
+     */
     public function save(InventoryItem $item): void
     {
         // The id is the entity's: it is not fillable, so it is set apart
@@ -42,7 +51,17 @@ final readonly class EloquentItemRepository implements ItemRepositoryInterface
             'initial_quantity' => $item->initialQuantity,
             'created_by' => $item->createdBy,
         ]);
-        $model->save();
+
+        try {
+            // In a savepoint, so the refused write never aborts a surrounding transaction (PostgreSQL)
+            DB::transaction(static fn (): bool => $model->save());
+        } catch (QueryException $e) {
+            if (! $this->isForeignKeyViolation($e)) {
+                throw $e;
+            }
+
+            throw CatalogueEntryNotFoundException::goneWhileSaving();
+        }
     }
 
     public function delete(string $id): void
@@ -59,6 +78,15 @@ final readonly class EloquentItemRepository implements ItemRepositoryInterface
     public function anyInLocation(string $locationId): bool
     {
         return InventoryItemModel::query()->where('location_id', $locationId)->exists();
+    }
+
+    /**
+     * PostgreSQL names it (23503); SQLite answers every constraint with 23000 and says which in
+     * the message
+     */
+    private function isForeignKeyViolation(QueryException $e): bool
+    {
+        return (string) $e->getCode() === '23503' || str_contains($e->getMessage(), 'FOREIGN KEY constraint failed');
     }
 
     private function toEntity(InventoryItemModel $model): InventoryItem

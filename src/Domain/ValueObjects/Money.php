@@ -16,6 +16,9 @@ final readonly class Money
     /** What a `decimal(12,2)` column holds: ten digits before the point */
     public const int MAX_CENTS = 999_999_999_999;
 
+    /** How an amount is written: digits, and a point with one or two more; nothing else */
+    private const string DECIMAL_PATTERN = '/^(\d{1,10})(?:\.(\d{1,2}))?$/D';
+
     private function __construct(public int $cents) {}
 
     /**
@@ -42,11 +45,19 @@ final readonly class Money
      */
     public static function fromDecimal(string $amount): self
     {
-        if (preg_match('/^(\d{1,10})(?:\.(\d{1,2}))?$/D', trim($amount), $parts) !== 1) {
+        if (preg_match(self::DECIMAL_PATTERN, trim($amount), $parts) !== 1) {
             throw new InvalidArgumentException('An amount is a number of euros with at most two decimals');
         }
 
         return new self((int) $parts[1] * 100 + (int) str_pad($parts[2] ?? '0', 2, '0'));
+    }
+
+    /**
+     * Whether fromDecimal() takes it: what the panel's fields check, so both refuse the same
+     */
+    public static function isDecimal(string $amount): bool
+    {
+        return preg_match(self::DECIMAL_PATTERN, trim($amount)) === 1;
     }
 
     /**

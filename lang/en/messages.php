@@ -128,6 +128,7 @@ return [
             'acquired_on' => [
                 'future' => 'The acquisition date cannot be later than today.',
             ],
+            'amount' => 'Write an amount of euros without a sign, with two decimals at most (for example, 12.50).',
             'not_saved' => 'Not saved: check the data, the category or the location may no longer exist.',
         ],
         'delete_description' => 'The item and its history will be deleted for good. Only delete an item created by mistake; an item no longer owned is retired.',

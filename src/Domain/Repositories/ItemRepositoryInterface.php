@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory\Domain\Repositories;
 
 use Modules\Inventory\Domain\Entities\InventoryItem;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 
 interface ItemRepositoryInterface
 {
@@ -17,6 +18,8 @@ interface ItemRepositoryInterface
 
     /**
      * Create or update
+     *
+     * @throws CatalogueEntryNotFoundException when its category or location no longer exists
      */
     public function save(InventoryItem $item): void;
 

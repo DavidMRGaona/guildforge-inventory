@@ -73,7 +73,7 @@ final class ItemFormData
      * A number input may send a float: written back with two decimals, which validation already
      * allowed at most
      */
-    private static function amount(mixed $value): ?string
+    public static function amount(mixed $value): ?string
     {
         if (is_int($value) || is_float($value)) {
             return number_format((float) $value, 2, '.', '');

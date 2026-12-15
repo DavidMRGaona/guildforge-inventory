@@ -13,6 +13,8 @@ use Modules\Inventory\Domain\Entities\Movement;
 use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
+use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -20,6 +22,8 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
+use Modules\Inventory\Tests\Support\VanishingCategoryRepository;
+use Modules\Inventory\Tests\Support\VanishingLocationRepository;
 use RuntimeException;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -106,6 +110,72 @@ final class ItemServiceTest extends ModuleTestCase
         }
 
         $this->assertSame(0, InventoryItemModel::query()->count());
+    }
+
+    public function test_a_correction_whose_movement_cannot_be_written_changes_nothing_and_releases_nothing(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+        $this->app->instance(MovementRepositoryInterface::class, new class implements MovementRepositoryInterface
+        {
+            public function record(Movement $movement): void
+            {
+                throw new RuntimeException('The history could not be written');
+            }
+        });
+
+        try {
+            $this->service()->update($item->id, $this->details($this->category->id, ['name' => 'Otro nombre']), null);
+            $this->fail('The failure was swallowed');
+        } catch (RuntimeException) {
+        }
+
+        $stored = InventoryItemModel::query()->findOrFail($item->id);
+        $this->assertSame('Sillas plegables', $stored->name);
+        $this->assertSame('inventory/items/2026/06/a.jpg', $stored->image_public_id);
+        $this->assertSame([], $this->releaser->released);
+    }
+
+    public function test_a_category_deleted_while_adding_is_reported_not_left_to_the_database(): void
+    {
+        $this->app->bind(CategoryRepositoryInterface::class, VanishingCategoryRepository::class);
+
+        try {
+            $this->service()->create($this->newItem($this->category->id, $this->location->id), null);
+            $this->fail('An item was added to a deleted category');
+        } catch (CatalogueEntryNotFoundException) {
+        }
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+        $this->assertSame(0, InventoryMovementModel::query()->count());
+    }
+
+    public function test_a_location_deleted_while_adding_is_reported_not_left_to_the_database(): void
+    {
+        $this->app->bind(LocationRepositoryInterface::class, VanishingLocationRepository::class);
+
+        try {
+            $this->service()->create($this->newItem($this->category->id, $this->location->id), null);
+            $this->fail('An item was added to a deleted location');
+        } catch (CatalogueEntryNotFoundException) {
+        }
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+    }
+
+    public function test_a_category_deleted_while_correcting_is_reported_not_left_to_the_database(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id), null);
+        $other = $this->aCategory('Libros y manuales', 2);
+        $this->app->bind(CategoryRepositoryInterface::class, VanishingCategoryRepository::class);
+
+        try {
+            $this->service()->update($item->id, $this->details($other->id), null);
+            $this->fail('An item was moved to a deleted category');
+        } catch (CatalogueEntryNotFoundException) {
+        }
+
+        $this->assertSame($this->category->id, InventoryItemModel::query()->findOrFail($item->id)->category_id);
+        $this->assertSame(1, InventoryMovementModel::query()->count());
     }
 
     public function test_a_future_acquisition_date_is_refused(): void
