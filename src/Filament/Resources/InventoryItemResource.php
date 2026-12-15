@@ -224,6 +224,13 @@ final class InventoryItemResource extends BaseResource
                         ->getUploadedFileNameForStorageUsing(
                             static fn (TemporaryUploadedFile $file): string => Str::uuid()->toString().'.'.(self::PHOTO_TYPES[$file->getMimeType()] ?? 'jpg')
                         )
+                        // A phone photo is shrunk in the browser before it is sent (inventory#22): longest side 2000 px,
+                        // never cropped and never enlarged. The type stays the one it had, so a PNG keeps its
+                        // transparency. Only a convenience: the server still checks type and size below
+                        ->imageResizeMode('contain')
+                        ->imageResizeTargetWidth('2000')
+                        ->imageResizeTargetHeight('2000')
+                        ->imageResizeUpscale(false)
                         ->maxSize(5120)
                         ->nullable(),
                         // The photo «Código de barras» copied from another item: the same stored file, shared
