@@ -27,6 +27,7 @@ final class ItemHistory
     private const array FIELD_LABELS = [
         'name' => 'name',
         'description' => 'description',
+        'barcode' => 'barcode',
         'category' => 'category',
         'condition' => 'condition',
         'acquisition_type' => 'acquisition_type',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
+use App\Http\Middleware\AllowCameraOnThisPage;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -17,9 +18,13 @@ use Modules\Inventory\Filament\Support\ItemMovementActions;
 
 final class EditInventoryItem extends EditRecord
 {
+    use LooksUpBarcodes;
     use SavesThroughItemService;
 
     protected static string $resource = InventoryItemResource::class;
+
+    /** «Escanear» reads the barcode with the camera: open on this page only */
+    protected static string|array $routeMiddleware = [AllowCameraOnThisPage::class];
 
     /**
      * The history and, grouped so the header fits a phone, what changes the units or the location
@@ -53,12 +58,22 @@ final class EditInventoryItem extends EditRecord
     {
         $actor = auth()->id();
 
-        $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->update(
+        $this->saveWithBarcodeData($data, fn (array $data): InventoryItem => $this->saveThroughService(static fn (): InventoryItem => app(ItemServiceInterface::class)->update(
             (string) $record->getKey(),
             ItemFormData::details($data),
             is_string($actor) ? $actor : null,
-        ));
+        )));
 
         return $record->refresh();
+    }
+
+    protected function mayLookUpBarcodes(): bool
+    {
+        return InventoryItemResource::canEdit($this->getRecord());
+    }
+
+    protected function barcodeLookupExceptItemId(): string
+    {
+        return (string) $this->getRecord()->getKey();
     }
 }

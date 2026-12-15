@@ -236,6 +236,7 @@ final readonly class ItemImportService implements ItemImportServiceInterface
             encumbrances: $row->encumbrances,
             notes: $row->notes,
             imagePublicId: null,
+            barcode: $row->barcode,
         );
 
         $item = InventoryItem::acquire(Str::uuid7()->toString(), $details, $locationIds[$row->location->comparisonKey()], $row->quantity, $actorId);

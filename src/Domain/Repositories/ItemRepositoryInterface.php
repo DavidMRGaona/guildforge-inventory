@@ -17,6 +17,17 @@ interface ItemRepositoryInterface
     public function findForUpdate(string $id): ?InventoryItem;
 
     /**
+     * The item last added with this barcode (kept as Barcode normalises it), retired ones
+     * included, leaving out the one given
+     */
+    public function findLatestWithBarcode(string $barcode, ?string $exceptId = null): ?InventoryItem;
+
+    /**
+     * Whether any item, retired ones included, has this photo
+     */
+    public function anyWithPhoto(string $imagePublicId): bool;
+
+    /**
      * Create or update
      *
      * @throws CatalogueEntryNotFoundException when its category or location no longer exists

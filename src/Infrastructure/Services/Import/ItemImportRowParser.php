@@ -11,6 +11,7 @@ use Modules\Inventory\Application\DTOs\Import\ItemImportProblemDTO;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\ImportColumn;
 use Modules\Inventory\Domain\Enums\ImportProblem;
+use Modules\Inventory\Domain\ValueObjects\Barcode;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
@@ -49,6 +50,7 @@ final class ItemImportRowParser
         $bookValue = $parser->amount(ImportColumn::BookValue);
         $encumbrances = $parser->text(ImportColumn::Encumbrances, ItemDetails::ENCUMBRANCES_MAX_LENGTH);
         $notes = $parser->text(ImportColumn::Notes, ItemDetails::NOTES_MAX_LENGTH);
+        $barcode = $parser->barcode();
 
         return new ParsedImportRow(
             number: $row->number,
@@ -66,6 +68,7 @@ final class ItemImportRowParser
             bookValue: $bookValue,
             encumbrances: $encumbrances,
             notes: $notes,
+            barcode: $barcode,
         );
     }
 
@@ -244,6 +247,29 @@ final class ItemImportRowParser
 
             return null;
         }
+    }
+
+    /**
+     * As the form reads it: spaces and hyphens ignored, the check digit checked; empty is none.
+     * A sheet that keeps the code as a number drops a leading 0: seven digits (an EAN-8) or
+     * eleven (a UPC-A) are read again with it, and taken only if the check digit then holds.
+     */
+    private function barcode(): ?Barcode
+    {
+        $text = $this->cell(ImportColumn::Barcode);
+
+        if ($text === '') {
+            return null;
+        }
+
+        $barcode = Barcode::tryFrom($text)
+            ?? (preg_match('/^(\d{7}|\d{11})$/D', $text) === 1 ? Barcode::tryFrom('0'.$text) : null);
+
+        if (! $barcode instanceof Barcode) {
+            $this->refuse(ImportColumn::Barcode, ImportProblem::NotABarcode);
+        }
+
+        return $barcode;
     }
 
     private function refuse(ImportColumn $column, ImportProblem $problem, ?int $max = null): void

@@ -228,7 +228,7 @@ final class ItemImportServiceTest extends ModuleTestCase
     {
         $bytes = app(SpreadsheetWriterInterface::class)->write(new SpreadsheetTemplateDTO(
             headers: $this->importHeaders(),
-            rows: [['Mesa plegable', null, 'Mobiliario', 'Local', 3, 'Bueno', 'Compra', '2024-01-31', 45.5, null, null, null, null]],
+            rows: [['Mesa plegable', null, 'Mobiliario', 'Local', 3, 'Bueno', 'Compra', '2024-01-31', 45.5, null, null, null, null, '9788445071793']],
         ));
 
         $this->importFromPath($this->importFile($bytes));
@@ -237,6 +237,46 @@ final class ItemImportServiceTest extends ModuleTestCase
         $this->assertSame(3, $item->quantity);
         $this->assertSame('2024-01-31', $item->acquired_on?->format('Y-m-d'));
         $this->assertSame('45.50', $item->unit_value);
+        $this->assertSame('9788445071793', $item->barcode);
+    }
+
+    public function test_a_barcode_is_imported_as_the_form_keeps_it(): void
+    {
+        $this->importAll([
+            $this->importRow(['Nombre' => 'Manual antiguo', 'Código de barras' => '0-306-40615-2']),
+            $this->importRow(['Nombre' => 'Juego de mesa', 'Código de barras' => ' 036000291452 ']),
+            $this->importRow(['Nombre' => 'Sin código']),
+        ]);
+
+        $this->assertSame(
+            ['Juego de mesa' => '0036000291452', 'Manual antiguo' => '9780306406157', 'Sin código' => null],
+            InventoryItemModel::query()->orderBy('name')->pluck('barcode', 'name')->all(),
+        );
+    }
+
+    public function test_a_code_a_spreadsheet_kept_as_a_number_gets_its_leading_zero_back(): void
+    {
+        // A sheet that stores 01234565 or 036000291452 as numbers drops their first 0
+        $this->importAll([
+            $this->importRow(['Nombre' => 'Dados', 'Código de barras' => '1234565']),
+            $this->importRow(['Nombre' => 'Juego', 'Código de barras' => '36000291452']),
+        ]);
+
+        $this->assertSame(
+            ['Dados' => '01234565', 'Juego' => '0036000291452'],
+            InventoryItemModel::query()->orderBy('name')->pluck('barcode', 'name')->all(),
+        );
+    }
+
+    public function test_the_barcode_column_may_be_left_out(): void
+    {
+        $headers = array_values(array_diff($this->importHeaders(), ['Código de barras']));
+        $row = $this->importRow();
+        unset($row['Código de barras']);
+
+        $this->importFromPath($this->importCsv([$row], $headers));
+
+        $this->assertNull(InventoryItemModel::query()->sole()->barcode);
     }
 
     /**
@@ -268,6 +308,9 @@ final class ItemImportServiceTest extends ModuleTestCase
         yield 'amount with a symbol' => [['Valor contable' => self::MARKER.' €'], ImportColumn::BookValue, ImportProblem::NotAnAmount];
         yield 'voucher too long' => [['Justificante' => self::MARKER.str_repeat('a', 100)], ImportColumn::VoucherReference, ImportProblem::TooLong, 100];
         yield 'encumbrances too long' => [['Cargas' => self::MARKER.str_repeat('a', 500)], ImportColumn::Encumbrances, ImportProblem::TooLong, 500];
+        yield 'not a barcode' => [['Código de barras' => self::MARKER], ImportColumn::Barcode, ImportProblem::NotABarcode];
+        yield 'seven digits that are no code with a 0 before them' => [['Código de barras' => '1234566'], ImportColumn::Barcode, ImportProblem::NotABarcode];
+        yield 'barcode with a wrong check digit' => [['Código de barras' => '978844507179'.self::MARKER], ImportColumn::Barcode, ImportProblem::NotABarcode];
         yield 'notes too long' => [['Notas' => self::MARKER.str_repeat('a', 2000)], ImportColumn::Notes, ImportProblem::TooLong, 2000];
     }
 

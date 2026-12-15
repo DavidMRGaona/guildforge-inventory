@@ -36,6 +36,7 @@ use Modules\Inventory\Domain\Repositories\ClosingRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use Modules\Inventory\Domain\ValueObjects\Barcode;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\InventoryWriteLock;
@@ -228,6 +229,7 @@ final readonly class ItemService implements ItemServiceInterface
             encumbrances: $data->encumbrances,
             notes: $data->notes,
             imagePublicId: $data->imagePublicId,
+            barcode: $data->barcode === null || trim($data->barcode) === '' ? null : Barcode::fromString($data->barcode),
         );
     }
 

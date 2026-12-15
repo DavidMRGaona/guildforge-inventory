@@ -165,6 +165,7 @@ final class ImportItemsAction
             ImportColumn::BookValue->value => null,
             ImportColumn::Encumbrances->value => null,
             ImportColumn::Notes->value => null,
+            ImportColumn::Barcode->value => null,
         ];
 
         return app(SpreadsheetWriterInterface::class)->write(new SpreadsheetTemplateDTO(
