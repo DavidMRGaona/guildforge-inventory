@@ -317,7 +317,7 @@ final class ImportItemsAction
             'totals' => ItemTexts::totals($preview->totals),
             'missingColumns' => implode(', ', array_map(static fn (ImportColumn $column): string => ItemImportNames::column($column), $preview->missingColumns)),
             'importDate' => $preview->importDateRefusal instanceof DateRefusal
-                ? (string) __('inventory::messages.items.movements.validation.occurred_on.'.$preview->importDateRefusal->value)
+                ? ItemTexts::dateRefusal('movements.validation.occurred_on', $preview->importDateRefusal)
                 : null,
         ];
     }
@@ -330,7 +330,7 @@ final class ImportItemsAction
         return match (true) {
             $preview->missingColumns !== [] || $preview->repeatedColumns !== [] => self::text('notifications.not_imported_columns_body'),
             $preview->importDateRefusal instanceof DateRefusal => self::text('notifications.not_imported_date_body', [
-                'reason' => (string) __('inventory::messages.items.movements.validation.occurred_on.'.$preview->importDateRefusal->value),
+                'reason' => ItemTexts::dateRefusal('movements.validation.occurred_on', $preview->importDateRefusal),
             ]),
             $preview->problems !== [] => self::text('notifications.not_imported_body'),
             $preview->totalTooHigh => self::text('notifications.not_imported_total_body'),

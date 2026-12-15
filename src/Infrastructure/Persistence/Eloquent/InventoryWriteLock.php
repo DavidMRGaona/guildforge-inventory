@@ -10,14 +10,15 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemMo
 /**
  * What keeps the closing rule of the dates true while two people write at once. A closing locks
  * every item and then every category until it is stored; a movement checks its date again with
- * its item locked, and an item added by hand checks its acquisition date again with its category
- * locked for sharing. Whichever comes second waits, and then either sees the new closing (and is
+ * its item locked, and an item added by hand or an import checks its date again with the
+ * categories it writes under locked for sharing. Whichever comes second waits, and then either sees the new closing (and is
  * refused) or is seen by it (and copied). Items first, categories after: a correction of an item
  * holds the item and then touches its new category, so the other order could deadlock.
  *
- * Only PostgreSQL takes these locks; SQLite writes one transaction at a time anyway.
+ * Only PostgreSQL takes these locks; SQLite writes one transaction at a time anyway. Not final:
+ * the tests stand in for it to close the inventory while a write waits.
  */
-final readonly class InventoryWriteLock
+readonly class InventoryWriteLock
 {
     /**
      * Until the surrounding transaction ends: no movement is written, no item deleted and no
@@ -36,5 +37,14 @@ final readonly class InventoryWriteLock
     public function forNewItem(string $categoryId): void
     {
         InventoryCategoryModel::query()->whereKey($categoryId)->sharedLock()->pluck('id');
+    }
+
+    /**
+     * An import, which adds items under any category: every category locked for sharing, so no
+     * closing is made until it ends. Categories it creates are new rows no closing has locked.
+     */
+    public function forImport(): void
+    {
+        InventoryCategoryModel::query()->orderBy('id')->sharedLock()->pluck('id');
     }
 }
