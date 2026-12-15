@@ -19,8 +19,9 @@ use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
 /**
- * «Fotos del inventario» in the media library: the shared contract of column sources, plus what
- * is the inventory's own
+ * «Fotos del inventario»: the shared contract of column sources, plus what is the inventory's own.
+ * The source is hidden (inventory#24): its folder is never listed nor offered, and the module
+ * deletes the photos itself; it still tells the core which files the items use.
  */
 final class InventoryItemPhotoMediaSourceTest extends ModuleTestCase
 {
@@ -71,10 +72,30 @@ final class InventoryItemPhotoMediaSourceTest extends ModuleTestCase
         $this->assertSame(['inventory/'], $this->source()->folders());
     }
 
-    public function test_photos_show_their_previews_and_are_released_through_the_core(): void
+    /**
+     * The contract's test expects a visible source: this one is hidden, checked just below
+     */
+    public function test_it_declares_its_excluded_subfolders_and_is_not_hidden(): void
     {
-        $this->assertInstanceOf(ShowsMediaPreviews::class, $this->source());
-        $this->assertInstanceOf(ReleasesMediaThroughCoreInterface::class, $this->source());
+        $this->assertSame($this->excludedSubfolders(), $this->source()->excludedSubfolders());
+    }
+
+    public function test_its_photos_stay_out_of_the_media_library(): void
+    {
+        $this->assertTrue($this->source()->hidden());
+        $this->assertContains('inventory/', $this->app->make(MediaSourceRegistryInterface::class)->hiddenFolders());
+        // The module deletes its photos itself: the core never releases them, and shows none
+        $this->assertNotInstanceOf(ReleasesMediaThroughCoreInterface::class, $this->source());
+        $this->assertNotInstanceOf(ShowsMediaPreviews::class, $this->source());
+    }
+
+    public function test_a_library_image_an_item_chose_before_still_counts_as_used(): void
+    {
+        // Chosen from the media library before inventory#24: the library must keep it while an item uses it
+        $this->makeRecord('events/2026/05/cartel.jpg');
+
+        // The core asks every active source before deleting, hidden ones included
+        $this->assertTrue($this->source()->usesFile(new MediaFileId('events/2026/05/cartel')));
     }
 
     public function test_a_usage_carries_the_item_name_and_role(): void

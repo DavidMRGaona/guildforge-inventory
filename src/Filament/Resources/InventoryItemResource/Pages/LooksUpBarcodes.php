@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
-use App\Application\Media\Services\MediaFileReleaserInterface;
 use App\Filament\Impersonation\ReadsOnly;
 use Closure;
 use Filament\Actions\Action;
@@ -21,6 +20,7 @@ use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\Barcode;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
+use Modules\Inventory\Infrastructure\Services\InventoryPhotoFiles;
 use Throwable;
 
 /**
@@ -47,7 +47,7 @@ trait LooksUpBarcodes
 
     /**
      * The photo copied from another item with the same code, set by the server only: the one
-     * path besides the record's own the photo field accepts without the media library
+     * path besides the record's own and an upload that the photo field accepts
      */
     #[Locked]
     public ?string $copiedBarcodePhoto = null;
@@ -128,11 +128,11 @@ trait LooksUpBarcodes
 
     /**
      * Saves through $save what the barcode brought. A photo copied from another item is kept only
-     * while some item still uses it: once none does, the core may have deleted the file, so it is
+     * while some item still uses it: once none does, the file may have been deleted, so it is
      * dropped with a notice instead of being saved as a path to nothing. The book's cover is
      * fetched now, when a book filled the form and no photo was chosen, so a form left unsaved
      * uploads nothing; one that cannot be fetched only says so, and one fetched for a save that
-     * then fails is released again.
+     * then fails is deleted again.
      *
      * @template T
      *
@@ -165,7 +165,7 @@ trait LooksUpBarcodes
             $saved = $save($data);
         } catch (Throwable $e) {
             if ($cover !== null) {
-                app(MediaFileReleaserInterface::class)->release($cover);
+                app(InventoryPhotoFiles::class)->deleteWhenUnused($cover);
             }
 
             throw $e;
@@ -233,7 +233,7 @@ trait LooksUpBarcodes
 
     /**
      * Name, category, description and photo of the item, read again now: the photo is the same
-     * stored file, shared, and the core keeps it while any item uses it
+     * stored file, shared, and kept while any item uses it
      */
     private function copyFromItem(string $itemId): void
     {

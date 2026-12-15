@@ -6,7 +6,7 @@ category: inventory
 audience: panel
 order: 20
 keywords: [alta, dar de alta, nuevo bien, añadir bien, crear bien, registrar, ficha, editar bien, corregir, corrección, cambiar estado, deteriorado, inservible, baja, dar de baja, rotura, roto, pérdida, perdido, venta, vender, donación, donar, regalar, traslado, trasladar, mover, cambiar de sitio, ubicación, ajustar recuento, recuento, contar, unidades, cantidad, historial, foto, imagen, valor, precio, sin valorar, sin fecha, totales, filtros, buscar, borrar bien, eliminar bien, tope, límite, fecha cerrada]
-related: [inventory.panel.overview, inventory.panel.barcode, inventory.panel.import, inventory.panel.closings, core.panel.media-library]
+related: [inventory.panel.overview, inventory.panel.barcode, inventory.panel.import, inventory.panel.closings]
 conditions:
   permissions:
     any: ['inventory:inventory.view_any', 'inventory:inventory.manage']
@@ -48,7 +48,9 @@ El bien queda con todas sus unidades en vigor y su historial empieza con un movi
 > [!TIP]
 > Si no sabes la fecha o el valor, déjalos vacíos y complétalos cuando los sepas. Un valor inventado se confunde con uno real; un hueco se ve en los filtros.
 
-Para la **Foto** puedes subir una imagen JPEG, PNG o WebP, o hacerla con la cámara del móvil. El navegador la reduce solo antes de subirla (2000 píxeles por el lado mayor, sin recortarla), así que una foto del móvil no suele pasar de los 5 MB que admite el campo; también puedes pulsar **Elegir de la biblioteca** para usar una que ya esté en la biblioteca de medios.
+Para la **Foto** puedes subir una imagen JPEG, PNG o WebP, o hacerla con la cámara del móvil. El navegador la reduce solo antes de subirla (2000 píxeles por el lado mayor, sin recortarla), así que una foto del móvil no suele pasar de los 5 MB que admite el campo. La foto se sube en cada ficha, o se copia de otra con el mismo código de barras; no se elige de la biblioteca de medios, y las fotos del inventario tampoco aparecen allí.
+
+Una foto que deja de usarse se borra para que no ocupe espacio: la que sustituyes por otra, la que quitas de la ficha y la de un bien que se borra. Si dos fichas comparten la foto, se borra cuando la deja la última.
 
 ## Corregir los datos de un bien
 
@@ -96,7 +98,7 @@ Las unidades con que se dio de alta no cambian: el historial guarda la diferenci
 
 ## Borrar una ficha
 
-**Borrar** es solo para una ficha creada por error: borra el bien y todo su historial para siempre, y hay que marcar **Entiendo que no se puede deshacer**. Un bien que estuvo en algún cierre del inventario no se puede borrar y no muestra el botón: si ya no se tiene, dalo de baja.
+**Borrar** es solo para una ficha creada por error: borra el bien, su foto y todo su historial para siempre, y hay que marcar **Entiendo que no se puede deshacer**. Un bien que estuvo en algún cierre del inventario no se puede borrar y no muestra el botón: si ya no se tiene, dalo de baja.
 
 ## Topes de una ficha
 

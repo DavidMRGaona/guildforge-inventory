@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Feature\Filament;
 
-use App\Application\Media\Services\MediaFileReleaserInterface;
 use App\Filament\Support\PanelNavigationGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Modules\Inventory\Application\Authorization\InventoryPermissions;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
@@ -20,7 +20,6 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
-use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
@@ -392,10 +391,10 @@ final class ItemResourceTest extends ModuleTestCase
             ->assertSee('50,00 €');
     }
 
-    public function test_deleting_needs_the_confirmation_box_and_releases_the_photo(): void
+    public function test_deleting_needs_the_confirmation_box_and_deletes_the_photo(): void
     {
-        $releaser = new RecordingMediaFileReleaser;
-        $this->app->instance(MediaFileReleaserInterface::class, $releaser);
+        Storage::fake('images');
+        Storage::disk('images')->put('inventory/items/2026/06/a.jpg', 'jpeg');
         $item = $this->anItem(['image_public_id' => 'inventory/items/2026/06/a.jpg']);
         InventoryMovementModel::query()->create(['item_id' => $item->id, 'type' => 'acquired', 'quantity_delta' => 4, 'occurred_on' => '2026-06-01']);
 
@@ -411,7 +410,7 @@ final class ItemResourceTest extends ModuleTestCase
 
         $this->assertModelMissing($item);
         $this->assertSame(0, InventoryMovementModel::query()->count());
-        $this->assertSame(['inventory/items/2026/06/a.jpg'], $releaser->released);
+        Storage::disk('images')->assertMissing('inventory/items/2026/06/a.jpg');
     }
 
     public function test_deleting_from_the_edit_page_needs_the_confirmation_box_too(): void

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Integration;
 
-use App\Application\Media\Services\MediaFileReleaserInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Mockery;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Domain\Entities\Movement;
 use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
@@ -21,7 +23,6 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemMo
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
-use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
 use Modules\Inventory\Tests\Support\VanishingCategoryRepository;
 use Modules\Inventory\Tests\Support\VanishingLocationRepository;
 use RuntimeException;
@@ -29,7 +30,7 @@ use Tests\Support\Modules\ModuleTestCase;
 
 /**
  * The service is the one way items are written: every change leaves its movement in the same
- * transaction, and a photo the item lets go of is released through the core.
+ * transaction, and a photo the item lets go of is deleted once it commits and no item uses it.
  */
 final class ItemServiceTest extends ModuleTestCase
 {
@@ -38,8 +39,6 @@ final class ItemServiceTest extends ModuleTestCase
     protected ?string $moduleName = 'inventory';
 
     protected bool $autoEnableModule = true;
-
-    private RecordingMediaFileReleaser $releaser;
 
     private InventoryCategoryModel $category;
 
@@ -51,8 +50,9 @@ final class ItemServiceTest extends ModuleTestCase
     {
         parent::setUp();
 
-        $this->releaser = new RecordingMediaFileReleaser;
-        $this->app->instance(MediaFileReleaserInterface::class, $this->releaser);
+        Storage::fake('images');
+        Storage::disk('images')->put('inventory/items/2026/06/a.jpg', 'jpeg');
+        Storage::disk('images')->put('inventory/items/2026/06/b.jpg', 'jpeg');
         $this->travelTo('2026-06-15 10:00:00');
 
         $this->category = $this->aCategory();
@@ -112,7 +112,7 @@ final class ItemServiceTest extends ModuleTestCase
         $this->assertSame(0, InventoryItemModel::query()->count());
     }
 
-    public function test_a_correction_whose_movement_cannot_be_written_changes_nothing_and_releases_nothing(): void
+    public function test_a_correction_whose_movement_cannot_be_written_changes_nothing_and_deletes_nothing(): void
     {
         $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
         $this->app->instance(MovementRepositoryInterface::class, new class implements MovementRepositoryInterface
@@ -132,7 +132,7 @@ final class ItemServiceTest extends ModuleTestCase
         $stored = InventoryItemModel::query()->findOrFail($item->id);
         $this->assertSame('Sillas plegables', $stored->name);
         $this->assertSame('inventory/items/2026/06/a.jpg', $stored->image_public_id);
-        $this->assertSame([], $this->releaser->released);
+        Storage::disk('images')->assertExists('inventory/items/2026/06/a.jpg');
     }
 
     public function test_a_category_deleted_while_adding_is_reported_not_left_to_the_database(): void
@@ -284,29 +284,30 @@ final class ItemServiceTest extends ModuleTestCase
         $this->service()->update($item->id, $this->details($this->category->id, ['acquiredOn' => '2026-06-21']), null);
     }
 
-    public function test_a_replaced_photo_is_released_and_a_new_one_is_not(): void
+    public function test_a_replaced_photo_is_deleted_and_the_new_one_kept(): void
     {
         $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
 
         $this->service()->update($item->id, $this->details($this->category->id, ['imagePublicId' => 'inventory/items/2026/06/b.jpg']), null);
 
-        $this->assertSame(['inventory/items/2026/06/a.jpg'], $this->releaser->released);
+        Storage::disk('images')->assertMissing('inventory/items/2026/06/a.jpg');
+        Storage::disk('images')->assertExists('inventory/items/2026/06/b.jpg');
         $this->assertSame([
             'image_public_id' => ['from' => 'inventory/items/2026/06/a.jpg', 'to' => 'inventory/items/2026/06/b.jpg'],
         ], InventoryMovementModel::query()->where('type', 'corrected')->sole()->changes);
     }
 
-    public function test_a_removed_photo_is_released(): void
+    public function test_a_removed_photo_is_deleted(): void
     {
         $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
 
         $this->service()->update($item->id, $this->details($this->category->id), null);
 
-        $this->assertSame(['inventory/items/2026/06/a.jpg'], $this->releaser->released);
+        Storage::disk('images')->assertMissing('inventory/items/2026/06/a.jpg');
         $this->assertNull(InventoryItemModel::query()->findOrFail($item->id)->image_public_id);
     }
 
-    public function test_deleting_an_item_takes_its_movements_and_releases_its_photo(): void
+    public function test_deleting_an_item_takes_its_movements_and_deletes_its_photo(): void
     {
         $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
         $this->service()->update($item->id, $this->details($this->category->id, ['name' => 'Otro', 'imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
@@ -315,7 +316,48 @@ final class ItemServiceTest extends ModuleTestCase
 
         $this->assertSame(0, InventoryItemModel::query()->count());
         $this->assertSame(0, InventoryMovementModel::query()->count());
-        $this->assertSame(['inventory/items/2026/06/a.jpg'], $this->releaser->released);
+        Storage::disk('images')->assertMissing('inventory/items/2026/06/a.jpg');
+    }
+
+    public function test_a_photo_two_items_share_is_deleted_only_when_the_last_one_lets_go(): void
+    {
+        // Copied by «Código de barras»: the same stored file
+        $first = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+        $second = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+
+        $this->service()->delete($first->id);
+        Storage::disk('images')->assertExists('inventory/items/2026/06/a.jpg');
+
+        $this->service()->update($second->id, $this->details($this->category->id, ['imagePublicId' => 'inventory/items/2026/06/b.jpg']), null);
+        Storage::disk('images')->assertMissing('inventory/items/2026/06/a.jpg');
+        Storage::disk('images')->assertExists('inventory/items/2026/06/b.jpg');
+    }
+
+    public function test_a_library_image_an_item_lets_go_of_is_never_deleted(): void
+    {
+        // Chosen from the media library before inventory#24: it belongs to the core's folders
+        Storage::disk('images')->put('events/2026/05/cartel.jpg', 'jpeg');
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'events/2026/05/cartel.jpg']), null);
+
+        $this->service()->update($item->id, $this->details($this->category->id, ['imagePublicId' => 'inventory/items/2026/06/b.jpg']), null);
+        $this->service()->delete($item->id);
+
+        Storage::disk('images')->assertExists('events/2026/05/cartel.jpg');
+        Storage::disk('images')->assertMissing('inventory/items/2026/06/b.jpg');
+    }
+
+    public function test_a_disk_that_fails_never_stops_the_correction_or_the_deletion(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('delete')->andThrow(new RuntimeException('The store is down'));
+        Storage::set('images', $disk);
+
+        $this->service()->update($item->id, $this->details($this->category->id, ['imagePublicId' => 'inventory/items/2026/06/b.jpg']), null);
+        $this->assertSame('inventory/items/2026/06/b.jpg', InventoryItemModel::query()->findOrFail($item->id)->image_public_id);
+
+        $this->service()->delete($item->id);
+        $this->assertSame(0, InventoryItemModel::query()->count());
     }
 
     public function test_an_unknown_item_is_reported(): void

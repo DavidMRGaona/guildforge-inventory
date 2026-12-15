@@ -31,8 +31,8 @@ La cámara solo funciona en las páginas de alta y de edición de un bien, y sol
 
 En cuanto se lee el código, el sitio lo busca y te ofrece lo que encuentra. Nada se cambia hasta que aceptas, y lo que se rellene se puede cambiar antes de guardar.
 
-- **Ya hay un bien con este código**: **Copiar los datos** copia al formulario el nombre, la categoría, la descripción y la foto de esa ficha. La foto no se duplica: las dos fichas comparten la misma imagen de la biblioteca de medios.
-- **Libro encontrado en Open Library**: si es un ISBN y ninguna ficha lo tiene, **Rellenar** pone el título en **Nombre** y la autoría y la editorial en **Descripción**. Si el formulario no tiene foto, la portada se descarga al guardar el bien, no antes: un formulario que no se guarda no sube nada.
+- **Ya hay un bien con este código**: **Copiar los datos** copia al formulario el nombre, la categoría, la descripción y la foto de esa ficha. La foto no se duplica: las dos fichas comparten la misma imagen, que se conserva mientras alguna de ellas la use.
+- **Libro encontrado en Open Library**: si es un ISBN y ninguna ficha lo tiene, **Rellenar** pone el título en **Nombre** y la autoría y la editorial en **Descripción**. Si el formulario no tiene foto, la portada se descarga al guardar el bien, no antes: un formulario que no se guarda no sube nada, y si el guardado falla la portada descargada se borra.
 - **Sin datos de este código**: se guardará solo el código. Rellena el resto a mano.
 
 ## Open Library y tu privacidad

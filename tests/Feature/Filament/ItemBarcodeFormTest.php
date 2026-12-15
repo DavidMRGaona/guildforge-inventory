@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Feature\Filament;
 
-use App\Application\Media\Services\MediaFileReleaserInterface;
 use App\Application\Modules\Services\ModulePanelScriptsInterface;
 use App\Filament\Impersonation\ReadsOnly;
 use App\Infrastructure\Modules\Services\ModulePanelScripts;
@@ -32,7 +31,6 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 use Modules\Inventory\InventoryServiceProvider;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
-use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Tests\Support\Filament\AdminPanel;
@@ -412,10 +410,8 @@ final class ItemBarcodeFormTest extends ModuleTestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_save_that_fails_after_fetching_the_cover_releases_it(): void
+    public function test_a_save_that_fails_after_fetching_the_cover_deletes_it(): void
     {
-        $releaser = new RecordingMediaFileReleaser;
-        $this->app->instance(MediaFileReleaserInterface::class, $releaser);
         $this->fakeOpenLibrary();
 
         $this->mock(ItemServiceInterface::class, static function (MockInterface $mock): void {
@@ -430,8 +426,9 @@ final class ItemBarcodeFormTest extends ModuleTestCase
             ->assertNotified(InventoryItemResource::text('validation.not_saved'));
 
         $this->assertSame(0, InventoryItemModel::query()->count());
-        $this->assertCount(1, $releaser->released);
-        $this->assertStringStartsWith('inventory/items/2026/12/', $releaser->released[0]);
+        // Fetched, then deleted again: nothing is left behind
+        Http::assertSent(static fn (Request $request): bool => str_starts_with($request->url(), 'https://covers.openlibrary.org/'));
+        $this->assertSame([], Storage::disk('images')->allFiles());
     }
 
     public function test_the_item_being_edited_is_never_offered_to_itself(): void
