@@ -6,40 +6,36 @@ namespace Modules\Inventory\Filament\Support;
 
 /**
  * The module's barcode scanner, a script built with the module (resources/js/panel) that reads a
- * code with the camera in the browser and hands it to the page. Loaded by the item form only, so
- * only on the create and edit pages, which open the camera (AllowCameraOnThisPage); every other
- * page never loads it.
+ * code with the camera in the browser and hands it to the page. The core loads it on the create
+ * and edit pages only (InventoryServiceProvider::registerPanelScripts()), which are the ones that
+ * open the camera (AllowCameraOnThisPage); this class only gives the field what the script uses.
  */
 final class BarcodeScannerAsset
 {
-    /** The entry, as the module's build manifest names it */
-    public const string ENTRY = 'resources/js/panel/barcodeScanner.ts';
-
     /** What the script puts on `window` */
     public const string GLOBAL = 'inventoryBarcodeScanner';
 
-    /** The view the form loads it with */
-    public const string VIEW = 'inventory::filament.barcode-scanner';
-
-    private const string MODULE = 'inventory';
+    /** The attribute of the field the script reads its texts from (JSON) */
+    public const string TEXTS_ATTRIBUTE = 'data-inventory-barcode-scanner';
 
     /**
      * What «Escanear» runs in the browser: the scanner answers with the code read (or nothing,
      * when closed or refused, having said why), and the page looks it up on the server. Without
-     * the script the page says the scanner is not available.
+     * the script, or when it cannot read its texts, the page says the scanner is not available.
      */
     public static function clickHandler(): string
     {
         return sprintf(
-            'window.%1$s ? window.%1$s.scan().then((code) => { if (code) { $wire.lookUpBarcode(code) } }) : $wire.scannerUnavailable()',
+            'window.%1$s ? window.%1$s.scan().then((code) => { if (code) { $wire.lookUpBarcode(code) } }).catch(() => $wire.scannerUnavailable()) : $wire.scannerUnavailable()',
             self::GLOBAL,
         );
     }
 
     /**
-     * @return array{script: string|null, texts: array<string, string>}
+     * The texts of the dialog the script opens, as JSON escaped for the field's attribute (the
+     * attribute bag writes a value as it is given, so the quotes must already be entities)
      */
-    public static function viewData(): array
+    public static function texts(): string
     {
         $texts = [];
 
@@ -47,30 +43,6 @@ final class BarcodeScannerAsset
             $texts[$key] = (string) __('inventory::messages.items.barcode.scanner.'.$key);
         }
 
-        return ['script' => self::url(), 'texts' => $texts];
-    }
-
-    /**
-     * The built script, from the module's manifest; under the development server, its source.
-     * Null when it has not been built.
-     */
-    public static function url(): ?string
-    {
-        $hot = public_path('hot');
-
-        if (is_file($hot)) {
-            $server = rtrim(trim((string) file_get_contents($hot)), '/');
-
-            return $server === '' ? null : $server.'/modules/'.self::MODULE.'/'.self::ENTRY;
-        }
-
-        $manifest = public_path('build/modules/'.self::MODULE.'/manifest.json');
-        $contents = is_file($manifest) ? file_get_contents($manifest) : false;
-        $entries = is_string($contents) ? json_decode($contents, true) : null;
-        $file = is_array($entries) && is_array($entries[self::ENTRY] ?? null) ? ($entries[self::ENTRY]['file'] ?? null) : null;
-
-        return is_string($file) && $file !== '' && ! str_contains($file, '..')
-            ? '/build/modules/'.self::MODULE.'/'.ltrim($file, '/')
-            : null;
+        return e(json_encode($texts, JSON_THROW_ON_ERROR));
     }
 }

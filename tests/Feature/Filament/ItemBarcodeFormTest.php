@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Modules\Inventory\Tests\Feature\Filament;
 
 use App\Application\Media\Services\MediaFileReleaserInterface;
+use App\Application\Modules\Services\ModulePanelScriptsInterface;
 use App\Filament\Impersonation\ReadsOnly;
+use App\Infrastructure\Modules\Services\ModulePanelScripts;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
@@ -27,6 +29,7 @@ use Modules\Inventory\Filament\Support\BarcodeScannerAsset;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
+use Modules\Inventory\InventoryServiceProvider;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
@@ -93,44 +96,73 @@ final class ItemBarcodeFormTest extends ModuleTestCase
             ->assertHeader('Permissions-Policy', self::CLOSED);
     }
 
-    public function test_the_scanner_script_loads_on_the_create_and_edit_pages_only(): void
+    public function test_the_scanner_script_is_declared_for_the_create_and_edit_pages_only(): void
+    {
+        $provider = new InventoryServiceProvider($this->app);
+        $scripts = $provider->registerPanelScripts();
+
+        $this->assertCount(1, $scripts);
+        $this->assertSame('resources/js/panel/barcodeScanner.ts', $scripts[0]->entry);
+        $this->assertSame([CreateInventoryItem::class, EditInventoryItem::class], $scripts[0]->pages);
+        $this->assertFileExists(dirname(__DIR__, 3).'/'.$scripts[0]->entry);
+    }
+
+    public function test_the_core_loads_the_scanner_on_the_create_and_edit_pages_only(): void
     {
         $this->registerWithPanelMiddleware();
         $item = $this->anItem();
-        $manifest = $this->temporaryPublicPath().'/build/modules/inventory/manifest.json';
-        mkdir(dirname($manifest), 0777, true);
-        file_put_contents($manifest, (string) json_encode([
-            BarcodeScannerAsset::ENTRY => ['file' => 'assets/Bx7"q<1.js', 'isEntry' => true],
-        ]));
-        // Whatever the manifest says, it is written escaped
-        $script = '<script type="module" src="/build/modules/inventory/assets/Bx7&quot;q&lt;1.js"></script>';
 
-        $this->get(InventoryItemResource::getUrl('create'))->assertOk()->assertSee($script, escape: false);
-        $this->get(InventoryItemResource::getUrl('edit', ['record' => $item]))->assertOk()->assertSee($script, escape: false);
-        $this->get(InventoryItemResource::getUrl('index'))->assertOk()->assertDontSee('/build/modules/inventory/', escape: false);
+        $builds = sys_get_temp_dir().'/inventory-builds-'.bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($builds.'/inventory');
+        $this->beforeApplicationDestroyed(static fn (): bool => File::deleteDirectory($builds));
+        File::put($builds.'/inventory/manifest.json', (string) json_encode([
+            'resources/js/panel/barcodeScanner.ts' => ['file' => 'assets/abc12345.js', 'isEntry' => true],
+        ]));
+
+        // The core's own registry, over a build of the test's own: the real one is never read
+        $scripts = new ModulePanelScripts($builds, $builds.'/hot');
+        $scripts->register('inventory', (new InventoryServiceProvider($this->app))->registerPanelScripts());
+        $this->app->instance(ModulePanelScriptsInterface::class, $scripts);
+
+        $tag = '<script type="module" src="/build/modules/inventory/assets/abc12345.js"></script>';
+
+        foreach ([InventoryItemResource::getUrl('create'), InventoryItemResource::getUrl('edit', ['record' => $item])] as $url) {
+            $html = (string) $this->get($url)->assertOk()->assertSee($tag, escape: false)->getContent();
+            $this->assertSame(1, substr_count($html, $tag));
+        }
+
+        $this->get(InventoryItemResource::getUrl('index'))
+            ->assertOk()
+            ->assertDontSee('/build/modules/inventory/', escape: false);
     }
 
-    public function test_without_a_built_scanner_the_field_still_works(): void
+    public function test_the_field_carries_the_texts_the_dialog_needs_escaped_once(): void
     {
         $this->registerWithPanelMiddleware();
-        $this->temporaryPublicPath();
+        $awkward = 'a "b" <c> & d\'e';
+        foreach (['es', 'en'] as $locale) {
+            app('translator')->addLines(['messages.items.barcode.scanner.title' => $awkward], $locale, 'inventory');
+        }
 
-        $this->get(InventoryItemResource::getUrl('create'))
-            ->assertOk()
-            ->assertSee('data-inventory-barcode-scanner', escape: false)
-            ->assertDontSee('/build/modules/inventory/', escape: false);
-        $this->assertNull(BarcodeScannerAsset::url());
+        $html = $this->get(InventoryItemResource::getUrl('create'))->assertOk()->getContent();
+        $this->assertIsString($html);
+        $this->assertSame(1, preg_match('/<input[^>]*data-inventory-barcode-scanner="([^"]*)"/', $html, $matches));
+
+        $texts = json_decode(html_entity_decode($matches[1]), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertIsArray($texts);
+        $this->assertSame($awkward, $texts['title']);
+        $this->assertEqualsCanonicalizing(
+            ['title', 'hint', 'close', 'insecure', 'unsupported', 'denied', 'no_camera', 'failed'],
+            array_keys($texts),
+        );
     }
 
-    public function test_a_manifest_without_the_scanner_loads_nothing(): void
+    public function test_the_click_handler_reports_a_scanner_that_cannot_start(): void
     {
-        $manifest = $this->temporaryPublicPath().'/build/modules/inventory/manifest.json';
-        mkdir(dirname($manifest), 0777, true);
+        $handler = BarcodeScannerAsset::clickHandler();
 
-        foreach (['{', '[]', '{"resources/js/panel/barcodeScanner.ts":{"file":"../../../app.js"}}', '{"otro.ts":{"file":"a.js"}}'] as $contents) {
-            file_put_contents($manifest, $contents);
-            $this->assertNull(BarcodeScannerAsset::url(), $contents);
-        }
+        $this->assertStringContainsString('.catch(() => $wire.scannerUnavailable())', $handler);
+        $this->assertStringContainsString(': $wire.scannerUnavailable()', $handler);
     }
 
     public function test_a_typed_code_is_kept_in_its_normal_form(): void
@@ -474,20 +506,6 @@ final class ItemBarcodeFormTest extends ModuleTestCase
             'https://covers.openlibrary.org/*' => Http::response('', 302, ['Location' => 'https://archive.org/download/a/b-L.jpg']),
             'https://archive.org/*' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
         ]);
-    }
-
-    /**
-     * An empty public folder of the test's own, removed afterwards: the core's real build is
-     * never read or written
-     */
-    private function temporaryPublicPath(): string
-    {
-        $path = sys_get_temp_dir().'/inventory-public-'.bin2hex(random_bytes(6));
-        mkdir($path);
-        $this->app->usePublicPath($path);
-        $this->beforeApplicationDestroyed(static fn (): bool => File::deleteDirectory($path));
-
-        return $path;
     }
 
     /**
