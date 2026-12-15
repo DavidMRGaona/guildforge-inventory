@@ -94,10 +94,13 @@ final class ItemPhotoFieldTest extends ModuleTestCase
 
     private function shrinksInTheBrowser(FileUpload $field): bool
     {
-        return $field->getImageResizeMode() === 'contain'
-            && (int) $field->getImageResizeTargetWidth() === 2000
-            && (int) $field->getImageResizeTargetHeight() === 2000
-            && $field->getImageResizeUpscale() === false;
+        return $field->getAutomaticallyResizeImagesMode() === 'contain'
+            && (int) $field->getAutomaticallyResizeImagesWidth() === 2000
+            && (int) $field->getAutomaticallyResizeImagesHeight() === 2000
+            && $field->shouldAutomaticallyUpscaleImagesWhenResizing() === false
+            // FilePond checks `maxFileSize` on the original file, before shrinking it: the limit lives on the server only
+            // (the server's 5 MB rule is checked by the two upload tests below)
+            && $field->getMaxSize() === null;
     }
 
     /**

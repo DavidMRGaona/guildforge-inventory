@@ -226,12 +226,14 @@ final class InventoryItemResource extends BaseResource
                         )
                         // A phone photo is shrunk in the browser before it is sent (inventory#22): longest side 2000 px,
                         // never cropped and never enlarged. The type stays the one it had, so a PNG keeps its
-                        // transparency. Only a convenience: the server still checks type and size below
-                        ->imageResizeMode('contain')
-                        ->imageResizeTargetWidth('2000')
-                        ->imageResizeTargetHeight('2000')
-                        ->imageResizeUpscale(false)
-                        ->maxSize(5120)
+                        // transparency. Only a convenience: the server checks type and size again below
+                        ->automaticallyResizeImagesMode('contain')
+                        ->automaticallyResizeImagesToWidth('2000')
+                        ->automaticallyResizeImagesToHeight('2000')
+                        ->automaticallyUpscaleImagesWhenResizing(false)
+                        // Not maxSize(): FilePond would check that limit on the original file, before shrinking it,
+                        // and refuse the very photo this shrinks. The 5 MB limit is checked on the server only
+                        ->rule('max:5120')
                         ->nullable(),
                         // The photo «Código de barras» copied from another item: the same stored file, shared
                         storedPaths: static fn (mixed $livewire = null): array => self::copiedPhotos($livewire)),
