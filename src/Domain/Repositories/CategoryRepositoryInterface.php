@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory\Domain\Repositories;
 
 use Modules\Inventory\Domain\Entities\Category;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryInUseException;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
 
 interface CategoryRepositoryInterface
@@ -16,6 +17,9 @@ interface CategoryRepositoryInterface
      */
     public function save(Category $category): void;
 
+    /**
+     * @throws CatalogueEntryInUseException when an item uses it
+     */
     public function delete(string $id): void;
 
     /**

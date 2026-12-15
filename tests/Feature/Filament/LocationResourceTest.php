@@ -16,6 +16,7 @@ use Modules\Inventory\Filament\Resources\InventoryLocationResource\Pages\EditInv
 use Modules\Inventory\Filament\Resources\InventoryLocationResource\Pages\ListInventoryLocations;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
+use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\RacingNamesLocationRepository;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
@@ -27,6 +28,7 @@ use Tests\Support\Modules\ModuleTestCase;
 final class LocationResourceTest extends ModuleTestCase
 {
     use ActsWithInventoryPermissions;
+    use CreatesInventoryItems;
     use InteractsWithModulePanel;
 
     protected ?string $moduleName = 'inventory';
@@ -288,6 +290,32 @@ final class LocationResourceTest extends ModuleTestCase
         $this->assertInstanceOf(ListInventoryLocations::class, $page);
 
         $this->assertFalse($page->getTable()->isReorderable());
+    }
+
+    /**
+     * An item uses it, even a retired one: deleting is offered neither in the list nor on the
+     * edit page, and the service refuses it all the same
+     */
+    public function test_a_location_in_use_offers_no_deletion(): void
+    {
+        $location = $this->location('Armario');
+        $unused = $this->location('Almacén', sort: 2);
+        $this->anItem(['location_id' => $location->id, 'quantity' => 0]);
+
+        $list = Livewire::test(ListInventoryLocations::class);
+        $page = $list->instance();
+        $this->assertInstanceOf(ListInventoryLocations::class, $page);
+        $delete = $page->getTable()->getAction('delete');
+        $this->assertInstanceOf(DeleteAction::class, $delete);
+        $this->assertTrue($delete->record($location)->isHidden());
+        $this->assertFalse($delete->record($unused)->isHidden());
+
+        Livewire::test(EditInventoryLocation::class, ['record' => $location->getKey()])
+            ->assertActionHidden(DeleteAction::class);
+        Livewire::test(EditInventoryLocation::class, ['record' => $unused->getKey()])
+            ->assertActionVisible(DeleteAction::class);
+
+        $this->assertModelExists($location);
     }
 
     private function location(string $name, int $sort = 1, ?string $description = null): InventoryLocationModel
