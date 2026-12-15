@@ -82,12 +82,13 @@ final class InventoryMovementModel extends Model
     }
 
     /**
-     * Who recorded it, read when shown; null once the account is deleted
+     * Who recorded it, read when shown, deactivated accounts included; null once the account is
+     * deleted for good
      *
      * @return BelongsTo<UserModel, $this>
      */
     public function actor(): BelongsTo
     {
-        return $this->belongsTo(UserModel::class, 'actor_id');
+        return $this->belongsTo(UserModel::class, 'actor_id')->withTrashed();
     }
 }

@@ -15,6 +15,9 @@ enum MovementRefusal: string
     /** A retirement takes one unit at least and never more than are in force */
     case UnitsOutOfRange = 'units_out_of_range';
 
+    /** Retiring every unit left needs it confirmed, also when someone retired some meanwhile */
+    case EveryUnitUnconfirmed = 'every_unit_unconfirmed';
+
     /** A retirement for another reason, and every count adjustment, says why in a note */
     case NoteRequired = 'note_required';
 

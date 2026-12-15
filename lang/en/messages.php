@@ -195,7 +195,8 @@ return [
                 'note' => 'Note: :note',
                 'by' => 'Recorded by :name',
                 'recorded_at' => 'on :when',
-                'nobody' => 'nobody on record',
+                'by_nameless' => 'Recorded by an account without a public name',
+                'no_author' => 'No author on record',
             ],
             'details' => [
                 'units' => 'Units: :delta',
@@ -222,6 +223,7 @@ return [
                 'same_location' => 'The item is in that location already.',
                 'count_unchanged' => 'That is the quantity on record already: there is nothing to adjust.',
                 'count_to_zero' => 'If no unit is left, retire the item.',
+                'every_unit_unconfirmed' => 'Every unit left would be retired: tick the box to confirm it.',
                 'not_saved' => 'Not saved: check the data, the item or the location may no longer exist.',
             ],
         ],

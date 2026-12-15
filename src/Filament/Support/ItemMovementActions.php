@@ -93,7 +93,14 @@ final class ItemMovementActions
             ->action(static function (Action $action, InventoryItemModel $record, array $data): void {
                 self::run($action, $record, self::RETIRE, static fn (?string $actor): InventoryItem => app(ItemServiceInterface::class)->retire(
                     $record->id,
-                    new RetirementDTO(self::integer($data['units'] ?? null), self::string($data['reason'] ?? null), self::day($data['occurred_on'] ?? null), self::note($data)),
+                    new RetirementDTO(
+                        self::integer($data['units'] ?? null),
+                        self::string($data['reason'] ?? null),
+                        self::day($data['occurred_on'] ?? null),
+                        self::note($data),
+                        // Only sent while the box shows; the service refuses every unit left without it
+                        everyUnitConfirmed: ($data['confirmation'] ?? false) === true,
+                    ),
                     $actor,
                 ));
             });

@@ -122,7 +122,7 @@ final readonly class ItemService implements ItemServiceInterface
         return DB::transaction(function () use ($id, $data, $reason, $occurredOn, $actorId): InventoryItem {
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
             // Checked against the units in force now, under the lock, whatever the form offered
-            $item->retire($data->units);
+            $item->retire($data->units, $data->everyUnitConfirmed);
             $movement = Movement::retired(Str::uuid7()->toString(), $item->id, $data->units, $reason, $occurredOn, $data->note, $actorId);
 
             $this->items->save($item);

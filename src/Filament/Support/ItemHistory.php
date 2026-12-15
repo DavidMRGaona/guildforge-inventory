@@ -15,8 +15,8 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMoveme
  * How an item's history reads in «Ver historial»: newest first, each movement with its date, what
  * it was, what it changed and who recorded it. It shows what was recorded (names of locations and
  * categories as they were called then), never what they are called now. Who recorded it is read
- * when shown: the public name, else the account name, which is the anonymized name the core
- * leaves once an account is anonymized.
+ * when shown, deactivated accounts included: the public name, never the account name, except
+ * for an anonymized account, whose name is the anonymized one the core leaves.
  */
 final class ItemHistory
 {
@@ -40,7 +40,7 @@ final class ItemHistory
     ];
 
     /**
-     * @return list<array{date: string, type: string, lines: list<string>, note: string|null, actor: string, recordedAt: string|null}>
+     * @return list<array{date: string, type: string, lines: list<string>, note: string|null, author: string, recordedAt: string|null}>
      */
     public static function entries(InventoryItemModel $item): array
     {
@@ -58,7 +58,7 @@ final class ItemHistory
                 'type' => self::type($movement->type),
                 'lines' => self::lines($movement),
                 'note' => $movement->note,
-                'actor' => self::actor($movement),
+                'author' => self::author($movement),
                 'recordedAt' => $movement->created_at === null ? null : $timezones->format($movement->created_at),
             ])
             ->all());
@@ -164,17 +164,27 @@ final class ItemHistory
         return $day instanceof DateTimeImmutable ? $day->format('d/m/Y') : (string) __('inventory::messages.items.unknown_date');
     }
 
-    private static function actor(InventoryMovementModel $movement): string
+    /**
+     * «Anotado por Ana»; never the account name, which only the account and the board's user
+     * pages may show
+     */
+    private static function author(InventoryMovementModel $movement): string
     {
         $account = $movement->actor;
 
         if ($account === null) {
-            return self::text('history.nobody');
+            return self::text('history.no_author');
+        }
+
+        if ($account->anonymized_at !== null) {
+            return self::text('history.by', ['name' => (string) $account->name]);
         }
 
         $publicName = $account->display_name;
 
-        return is_string($publicName) && $publicName !== '' ? $publicName : (string) $account->name;
+        return is_string($publicName) && $publicName !== ''
+            ? self::text('history.by', ['name' => $publicName])
+            : self::text('history.by_nameless');
     }
 
     /**

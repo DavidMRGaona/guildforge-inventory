@@ -14,7 +14,7 @@
                         <p class="mt-1 whitespace-pre-line break-words text-gray-700 dark:text-gray-200">{{ __('inventory::messages.items.movements.history.note', ['note' => $entry['note']]) }}</p>
                     @endif
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {{ __('inventory::messages.items.movements.history.by', ['name' => $entry['actor']]) }}@if ($entry['recordedAt'] !== null) · {{ __('inventory::messages.items.movements.history.recorded_at', ['when' => $entry['recordedAt']]) }}@endif
+                        {{ $entry['author'] }}@if ($entry['recordedAt'] !== null) · {{ __('inventory::messages.items.movements.history.recorded_at', ['when' => $entry['recordedAt']]) }}@endif
                     </p>
                 </li>
             @endforeach

@@ -82,12 +82,31 @@ final class ItemMovementsTest extends ModuleTestCase
     {
         $item = $this->anItem(['quantity' => 4]);
 
-        $this->service()->retire($item->id, new RetirementDTO(4, 'sold', '2026-06-15', null), null);
+        $this->service()->retire($item->id, new RetirementDTO(4, 'sold', '2026-06-15', null, everyUnitConfirmed: true), null);
 
         $this->assertSame(0, $item->refresh()->quantity);
         $this->assertSame(-4, InventoryMovementModel::query()->sole()->quantity_delta);
 
         $this->assertRefused(MovementRefusal::NothingInForce, fn () => $this->service()->retire($item->id, new RetirementDTO(1, 'sold', '2026-06-15', null), null));
+        $this->assertSame(0, $item->refresh()->quantity);
+    }
+
+    public function test_retiring_every_unit_needs_it_confirmed_whatever_the_form_offered(): void
+    {
+        $item = $this->anItem(['quantity' => 4]);
+
+        $this->assertRefused(MovementRefusal::EveryUnitUnconfirmed, fn () => $this->service()->retire($item->id, new RetirementDTO(4, 'sold', '2026-06-15', null), null));
+        $this->assertSame(4, $item->refresh()->quantity);
+
+        // The form offered three of four, so it asked for no confirmation; someone retired one meanwhile
+        $item->update(['quantity' => 3]);
+
+        $this->assertRefused(MovementRefusal::EveryUnitUnconfirmed, fn () => $this->service()->retire($item->id, new RetirementDTO(3, 'sold', '2026-06-15', null), null));
+        $this->assertSame(3, $item->refresh()->quantity);
+        $this->assertSame(0, InventoryMovementModel::query()->count());
+
+        $this->service()->retire($item->id, new RetirementDTO(3, 'sold', '2026-06-15', null, everyUnitConfirmed: true), null);
+
         $this->assertSame(0, $item->refresh()->quantity);
     }
 

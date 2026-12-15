@@ -72,16 +72,21 @@ final class InventoryItem
     }
 
     /**
-     * Takes units out of force: one at least, never more than are in force
+     * Takes units out of force: one at least, never more than are in force, and every unit left
+     * only when that was confirmed
      *
      * @throws MovementRefusedException
      */
-    public function retire(int $units): void
+    public function retire(int $units, bool $everyUnitConfirmed): void
     {
         $this->assertInForce();
 
         if ($units < 1 || $units > $this->quantity) {
             throw MovementRefusedException::because(MovementRefusal::UnitsOutOfRange);
+        }
+
+        if ($units === $this->quantity && ! $everyUnitConfirmed) {
+            throw MovementRefusedException::because(MovementRefusal::EveryUnitUnconfirmed);
         }
 
         $this->quantity -= $units;

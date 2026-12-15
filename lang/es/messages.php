@@ -195,7 +195,8 @@ return [
                 'note' => 'Nota: :note',
                 'by' => 'Anotado por :name',
                 'recorded_at' => 'el :when',
-                'nobody' => 'nadie registrado',
+                'by_nameless' => 'Anotado por una cuenta sin nombre público',
+                'no_author' => 'Sin autor registrado',
             ],
             'details' => [
                 'units' => 'Unidades: :delta',
@@ -222,6 +223,7 @@ return [
                 'same_location' => 'El bien ya está en esa ubicación.',
                 'count_unchanged' => 'Es la cantidad que ya consta: no hay nada que ajustar.',
                 'count_to_zero' => 'Si no queda ninguna unidad, da el bien de baja.',
+                'every_unit_unconfirmed' => 'Se darían de baja todas las unidades que quedan: marca la casilla para confirmarlo.',
                 'not_saved' => 'No se ha guardado: revisa los datos, puede que el bien o la ubicación ya no exista.',
             ],
         ],

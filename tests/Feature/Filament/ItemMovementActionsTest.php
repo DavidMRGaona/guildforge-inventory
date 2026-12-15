@@ -264,9 +264,10 @@ final class ItemMovementActionsTest extends ModuleTestCase
     public function test_the_history_tells_each_movement_with_the_names_it_recorded(): void
     {
         $item = $this->anItem(['quantity' => 4, 'unit_value' => '10.00']);
-        $editor = UserModel::factory()->create(['name' => 'Luis Ejemplo', 'display_name' => null]);
+        $deactivated = UserModel::factory()->create(['name' => 'Marta Ejemplo', 'display_name' => 'Marta']);
+        $deactivated->delete();
         $gone = UserModel::factory()->create(['name' => 'Anónimo', 'display_name' => null, 'anonymized_at' => now()]);
-        $this->movement($item, ['type' => 'acquired', 'quantity_delta' => 4, 'occurred_on' => '2026-01-10', 'actor_id' => $editor->id]);
+        $this->movement($item, ['type' => 'acquired', 'quantity_delta' => 4, 'occurred_on' => '2026-01-10', 'actor_id' => $deactivated->id]);
         $this->movement($item, ['type' => 'relocated', 'from_location_name' => 'Local viejo', 'to_location_name' => 'Almacén', 'occurred_on' => '2026-03-01', 'actor_id' => $gone->id]);
         $this->movement($item, ['type' => 'corrected', 'changes' => [
             'category' => ['from' => 'Mobiliario', 'to' => 'Libros'],
@@ -284,14 +285,51 @@ final class ItemMovementActionsTest extends ModuleTestCase
             'Baja', '02/05/2026', 'Rotura', 'Pata rota',
             'Corrección', 'Mobiliario', 'Libros', 'Valor por unidad', '10,00 €', '1.234,50 €', '03/11/2025', 'Deteriorado',
             'Traslado', 'Local viejo', 'Almacén',
-            'Ana', 'Luis Ejemplo', 'Anónimo',
+            // A deactivated account keeps its public name; an anonymized one shows what the core left
+            'Ana', 'Marta', 'Anónimo',
         ] as $text) {
             $this->assertStringContainsString(e($text), $html);
         }
+        $this->assertStringNotContainsString('Marta Ejemplo', $html);
 
         // Newest first
         $this->assertLessThan(strpos($html, '02/05/2026'), strpos($html, '01/06/2026'));
         $this->assertLessThan(strpos($html, '10/01/2026'), strpos($html, '01/03/2026'));
+    }
+
+    public function test_the_history_never_shows_an_account_name(): void
+    {
+        $item = $this->anItem();
+        $nameless = UserModel::factory()->create(['name' => 'Luis Ejemplo', 'display_name' => null]);
+        $this->movement($item, ['type' => 'acquired', 'quantity_delta' => 4, 'occurred_on' => '2026-01-10', 'actor_id' => $nameless->id]);
+        $this->movement($item, ['type' => 'count_adjusted', 'quantity_delta' => 1, 'note' => 'Recuento', 'occurred_on' => '2026-02-10']);
+
+        $html = $this->history($item);
+
+        $this->assertStringNotContainsString('Luis Ejemplo', $html);
+        $this->assertStringContainsString(e('Anotado por una cuenta sin nombre público'), $html);
+        // An account deleted for good, or none at all
+        $this->assertStringContainsString(e('Sin autor registrado'), $html);
+    }
+
+    public function test_retiring_every_unit_left_after_someone_else_retired_some_needs_the_box_too(): void
+    {
+        $item = $this->anItem(['quantity' => 4]);
+        $page = Livewire::test(ListInventoryItems::class)
+            ->mountAction(TestAction::make('retire')->table($item))
+            ->fillForm(['units' => 3, 'reason' => 'sold']);
+
+        // Someone else retired one unit while the dialog was open
+        $item->update(['quantity' => 3]);
+
+        try {
+            $page->callMountedAction();
+        } catch (\Throwable) {
+            // Refused on the form or on a notice: either way nothing is saved
+        }
+
+        $this->assertSame(3, $item->refresh()->quantity);
+        $this->assertSame(0, InventoryMovementModel::query()->count());
     }
 
     public function test_the_history_reads_in_a_read_only_impersonation_and_nothing_else_runs(): void

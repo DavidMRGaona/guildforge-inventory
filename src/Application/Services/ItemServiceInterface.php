@@ -49,7 +49,8 @@ interface ItemServiceInterface
 
     /**
      * Takes units out of force and records how many, why and when. One unit at least and never
-     * more than are in force; another reason needs a note.
+     * more than are in force, all of them only when confirmed (checked under the lock, so units
+     * retired meanwhile count); another reason needs a note.
      *
      * @throws ItemNotFoundException
      * @throws MovementRefusedException
