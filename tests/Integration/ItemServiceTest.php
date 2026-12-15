@@ -226,7 +226,8 @@ final class ItemServiceTest extends ModuleTestCase
         $this->assertSame('corrected', $movement->type);
         $this->assertSame([
             'name' => ['from' => 'Sillas plegables', 'to' => 'Sillas de tijera'],
-            'category_id' => ['from' => $this->category->id, 'to' => $other->id],
+            // By name, so the history reads the same after the category is renamed or deleted
+            'category' => ['from' => 'Mobiliario', 'to' => 'Libros y manuales'],
             'condition' => ['from' => 'good', 'to' => 'worn'],
             'acquired_on' => ['from' => null, 'to' => '2024-02-29'],
         ], $movement->changes);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Support;
 
+use Illuminate\Database\Query\Builder;
 use Modules\Inventory\Domain\Entities\Category;
 use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
@@ -26,7 +27,11 @@ final readonly class VanishingCategoryRepository implements CategoryRepositoryIn
     public function find(string $id): ?Category
     {
         $found = $this->inner->find($id);
-        InventoryCategoryModel::query()->whereKey($id)->delete();
+        // Only as the database allows it: one no item is filed under
+        InventoryCategoryModel::query()
+            ->whereKey($id)
+            ->whereNotExists(static fn (Builder $items): Builder => $items->from('inventory_items')->whereColumn('inventory_items.category_id', 'inventory_categories.id'))
+            ->delete();
 
         return $found;
     }

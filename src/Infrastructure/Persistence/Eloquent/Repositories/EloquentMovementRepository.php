@@ -21,6 +21,8 @@ final readonly class EloquentMovementRepository implements MovementRepositoryInt
                 'retirement_reason' => $movement->retirementReason?->value,
                 'from_location_id' => $movement->fromLocationId,
                 'to_location_id' => $movement->toLocationId,
+                'from_location_name' => $movement->fromLocationName,
+                'to_location_name' => $movement->toLocationName,
                 'changes' => $movement->changes,
                 'occurred_on' => $movement->occurredOn->format('Y-m-d'),
                 'note' => $movement->note,
