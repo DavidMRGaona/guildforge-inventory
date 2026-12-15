@@ -36,6 +36,7 @@ use Modules\Inventory\Domain\Enums\ImportColumn;
 use Modules\Inventory\Domain\Enums\ImportProblem;
 use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Exceptions\ItemImportFailedException;
+use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Filament\Support\ItemTexts;
 use Modules\Inventory\Infrastructure\Services\Import\ItemImportNames;
 use Modules\Inventory\Infrastructure\Services\Import\ItemImportSpreadsheet;
@@ -84,11 +85,11 @@ final class ImportItemsAction
                     ->schema([
                         FileUpload::make('file')
                             ->label(self::text('fields.file'))
-                            ->helperText(self::text('fields.file_help', ['max' => ItemImportServiceInterface::MAX_ROWS]))
+                            ->helperText(self::text('fields.file_help', ['max' => ItemImportServiceInterface::MAX_ROWS, 'size' => self::maxSize()]))
                             ->required()
                             ->storeFiles(false)
                             ->maxSize(intdiv(ItemImportServiceInterface::MAX_BYTES, 1024))
-                            ->validationMessages(['max' => self::text('fields.file_too_large')])
+                            ->validationMessages(['max' => self::text('fields.file_too_large', ['size' => self::maxSize()])])
                             ->rule(static fn (): Closure => self::readableRule()),
                         Actions::make([self::templateAction()])->key('template'),
                     ]),
@@ -219,7 +220,7 @@ final class ImportItemsAction
                 Notification::make()
                     ->warning()
                     ->title(self::text('notifications.not_imported_title'))
-                    ->body(self::text('notifications.not_imported_body'))
+                    ->body(self::notImportedReason($result->preview))
                     ->persistent()
                     ->send();
 
@@ -244,6 +245,16 @@ final class ImportItemsAction
                 self::forget($file);
             }
         }
+    }
+
+    /**
+     * The dialog was closed or cancelled with a file in it: the page calls this from
+     * unmountAction(), which Filament runs when the dialog goes away, and the upload is deleted
+     * so nothing is left behind. After an import the file is already gone.
+     */
+    public static function forgetWhenClosing(Component $page): void
+    {
+        self::forgetAfterFailedConfirmation($page);
     }
 
     /**
@@ -293,7 +304,7 @@ final class ImportItemsAction
         }
 
         try {
-            $preview = app(ItemImportServiceInterface::class)->preview(app(ItemImportSpreadsheet::class)->read($file->getRealPath()));
+            $preview = app(ItemImportSpreadsheet::class)->preview($file->getRealPath());
         } catch (SpreadsheetReadException $exception) {
             return [...$empty, 'error' => $exception->userMessage()];
         }
@@ -312,13 +323,31 @@ final class ImportItemsAction
     }
 
     /**
+     * Why nothing was imported, in the order the preview shows it
+     */
+    private static function notImportedReason(ItemImportPreviewDTO $preview): string
+    {
+        return match (true) {
+            $preview->missingColumns !== [] || $preview->repeatedColumns !== [] => self::text('notifications.not_imported_columns_body'),
+            $preview->importDateRefusal instanceof DateRefusal => self::text('notifications.not_imported_date_body', [
+                'reason' => (string) __('inventory::messages.items.movements.validation.occurred_on.'.$preview->importDateRefusal->value),
+            ]),
+            $preview->problems !== [] => self::text('notifications.not_imported_body'),
+            $preview->totalTooHigh => self::text('notifications.not_imported_total_body'),
+            default => self::text('notifications.not_imported_empty_body'),
+        };
+    }
+
+    /**
      * «Fila 5, columna «Cantidad»: no es un número entero»
      */
     private static function problem(ItemImportProblemDTO $problem): string
     {
-        $max = $problem->problem === ImportProblem::UnitsOutOfRange
-            ? number_format(InventoryItem::MAX_UNITS, 0, '', self::itemText('money_thousands'))
-            : (string) $problem->max;
+        $max = match ($problem->problem) {
+            ImportProblem::UnitsOutOfRange => number_format(InventoryItem::MAX_UNITS, 0, '', self::itemText('money_thousands')),
+            ImportProblem::AmountTooHigh => self::maxAmount(),
+            default => (string) $problem->max,
+        };
 
         return self::text('preview.problem', [
             'row' => $problem->row,
@@ -400,6 +429,18 @@ final class ImportItemsAction
         }
 
         return ['impersonator_id' => $context->impersonator()?->getAuthIdentifier(), 'simulated' => true];
+    }
+
+    /** «2 MB»: the size a file may have */
+    private static function maxSize(): string
+    {
+        return self::text('fields.megabytes', ['count' => intdiv(ItemImportServiceInterface::MAX_BYTES, 1024 * 1024)]);
+    }
+
+    /** «9.999.999.999,99 €»: the most an amount holds */
+    public static function maxAmount(): string
+    {
+        return ItemTexts::money(Money::fromCents(Money::MAX_CENTS));
     }
 
     private static function allowed(): bool

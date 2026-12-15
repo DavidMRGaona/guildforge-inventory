@@ -19,6 +19,7 @@ use Modules\Inventory\Domain\Enums\ImportColumn;
 use Modules\Inventory\Domain\Enums\ImportProblem;
 use Modules\Inventory\Domain\Exceptions\ItemImportFailedException;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
@@ -256,8 +257,53 @@ final class ItemImportServiceTest extends ModuleTestCase
         $this->assertEquals([new ItemImportProblemDTO(4, $column, $problem, $max)], $preview->problems);
         // Nothing the cell held travels with the preview
         $this->assertStringNotContainsString(self::MARKER, serialize($preview));
-        // A row with a problem adds nothing to what would be created
-        $this->assertNotContains(self::MARKER, [...$preview->newCategories, ...$preview->newLocations]);
+        // Only names that can be read are told: a category or location refused never is
+        $this->assertSame(['Mobiliario'], $preview->newCategories);
+        $this->assertSame(['Local'], $preview->newLocations);
+    }
+
+    public function test_a_new_name_is_told_even_on_a_row_with_a_problem_elsewhere(): void
+    {
+        $preview = $this->preview([$this->importRow(['Cantidad' => '0', 'Categoría' => 'Juegos de mesa', 'Ubicación' => 'Armario'])]);
+
+        $this->assertFalse($preview->canImport());
+        $this->assertSame(['Juegos de mesa'], $preview->newCategories);
+        $this->assertSame(['Armario'], $preview->newLocations);
+    }
+
+    public function test_a_row_worth_more_than_an_amount_holds_is_a_problem_however_many_there_are(): void
+    {
+        // Each row at the limits: 9.999.999.999,99 € a unit and 100.000 units, far past any integer sum
+        $rows = array_fill(0, 100, $this->importRow(['Valor por unidad' => '9999999999,99', 'Cantidad' => '100000']));
+
+        $preview = $this->preview($rows);
+
+        $this->assertFalse($preview->canImport());
+        $this->assertCount(100, $preview->problems);
+        $this->assertEquals(new ItemImportProblemDTO(2, ImportColumn::UnitValue, ImportProblem::AmountTooHigh), $preview->problems[0]);
+        $this->assertSame(0, $preview->totals->items);
+    }
+
+    public function test_a_row_worth_exactly_the_most_an_amount_holds_is_taken(): void
+    {
+        $preview = $this->preview([$this->importRow(['Valor por unidad' => '9999999999,99', 'Cantidad' => '1'])]);
+
+        $this->assertTrue($preview->canImport());
+        $this->assertSame(Money::MAX_CENTS, $preview->totals->value->cents);
+    }
+
+    public function test_a_file_worth_more_than_an_amount_holds_is_refused_without_overflowing(): void
+    {
+        $rows = array_fill(0, ItemImportServiceInterface::MAX_ROWS, $this->importRow(['Valor por unidad' => '9999999999,99', 'Cantidad' => '1']));
+
+        $preview = $this->preview($rows);
+
+        $this->assertSame([], $preview->problems);
+        $this->assertTrue($preview->totalTooHigh);
+        $this->assertFalse($preview->canImport());
+        $this->assertLessThanOrEqual(Money::MAX_CENTS, $preview->totals->value->cents);
+        $this->assertFalse($this->importAll(array_slice($rows, 0, 2))->imported);
+        $this->assertSame(0, InventoryItemModel::query()->count());
     }
 
     public function test_every_problem_of_a_row_is_listed(): void

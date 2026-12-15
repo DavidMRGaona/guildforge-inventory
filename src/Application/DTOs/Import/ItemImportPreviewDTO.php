@@ -23,6 +23,7 @@ final readonly class ItemImportPreviewDTO
      * @param  list<string>  $newLocations  locations that do not exist and would be created, as first written
      * @param  InventoryTotalsDTO  $totals  of the rows without problems
      * @param  DateRefusal|null  $importDateRefusal  why the movements cannot be dated today, if they cannot
+     * @param  bool  $totalTooHigh  whether the rows add up to more than an amount holds; the total then stops short of it
      */
     public function __construct(
         public array $problems,
@@ -33,6 +34,7 @@ final readonly class ItemImportPreviewDTO
         public array $newLocations,
         public InventoryTotalsDTO $totals,
         public ?DateRefusal $importDateRefusal = null,
+        public bool $totalTooHigh = false,
     ) {}
 
     /**
@@ -44,6 +46,7 @@ final readonly class ItemImportPreviewDTO
             && $this->missingColumns === []
             && $this->repeatedColumns === []
             && ! $this->importDateRefusal instanceof DateRefusal
+            && ! $this->totalTooHigh
             && $this->totals->items > 0;
     }
 }

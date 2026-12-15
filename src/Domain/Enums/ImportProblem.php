@@ -36,4 +36,7 @@ enum ImportProblem: string
 
     /** Not an amount of euros with at most two decimals, without sign or thousands separator */
     case NotAnAmount = 'not_an_amount';
+
+    /** A unit value that, times the quantity, is more than an amount holds */
+    case AmountTooHigh = 'amount_too_high';
 }

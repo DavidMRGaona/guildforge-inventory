@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Feature\Filament;
 
+use App\Application\Spreadsheets\DTOs\SpreadsheetDTO;
 use App\Application\Spreadsheets\DTOs\SpreadsheetTemplateDTO;
 use App\Application\Spreadsheets\Services\SpreadsheetWriterInterface;
 use App\Domain\Spreadsheets\Exceptions\SpreadsheetWriteException;
@@ -11,6 +12,7 @@ use App\Filament\Impersonation\ReadOnlyActions;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Notifications\Notification;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -19,9 +21,17 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Modules\Inventory\Application\Authorization\InventoryPermissions;
+use Modules\Inventory\Application\DTOs\Import\ItemImportPreviewDTO;
+use Modules\Inventory\Application\DTOs\Import\ItemImportProblemDTO;
+use Modules\Inventory\Application\DTOs\Import\ItemImportResultDTO;
+use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
 use Modules\Inventory\Application\Services\ItemImportServiceInterface;
 use Modules\Inventory\Domain\Entities\Movement;
+use Modules\Inventory\Domain\Enums\DateRefusal;
+use Modules\Inventory\Domain\Enums\ImportColumn;
+use Modules\Inventory\Domain\Enums\ImportProblem;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Filament\Actions\ImportItemsAction;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\ListInventoryItems;
@@ -32,6 +42,7 @@ use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\WritesImportFiles;
 use PDOException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -186,6 +197,117 @@ final class ImportItemsActionTest extends ModuleTestCase
             ->assertHasActionErrors(['file'])
             ->assertSet('mountedActions.0.data.file', []);
 
+        $this->assertSame([], $this->temporaryUploads());
+    }
+
+    public function test_closing_or_cancelling_the_dialog_forgets_the_file(): void
+    {
+        Livewire::test(ListInventoryItems::class)
+            ->mountAction(ImportItemsAction::NAME)
+            ->setActionData(['file' => $this->upload([$this->importRow()])])
+            ->call('unmountAction')
+            ->assertSet('mountedActions', []);
+
+        $this->assertSame([], $this->temporaryUploads());
+
+        // As the dialog's close button and Escape send it
+        Livewire::test(ListInventoryItems::class)
+            ->mountAction(ImportItemsAction::NAME)
+            ->setActionData(['file' => $this->upload([$this->importRow()])])
+            ->call('unmountAction', false);
+
+        $this->assertSame([], $this->temporaryUploads());
+        $this->assertSame(0, InventoryItemModel::query()->count());
+    }
+
+    public function test_the_file_is_previewed_once_per_request(): void
+    {
+        $calls = 0;
+        $real = app(ItemImportServiceInterface::class);
+        $this->app->instance(ItemImportServiceInterface::class, new class($real, $calls) implements ItemImportServiceInterface
+        {
+            public function __construct(private readonly ItemImportServiceInterface $real, private int &$calls) {}
+
+            public function preview(SpreadsheetDTO $sheet): ItemImportPreviewDTO
+            {
+                $this->calls++;
+
+                return $this->real->preview($sheet);
+            }
+
+            public function import(SpreadsheetDTO $sheet, ?string $actorId): ItemImportResultDTO
+            {
+                return $this->real->import($sheet, $actorId);
+            }
+        });
+
+        $page = Livewire::test(ListInventoryItems::class)
+            ->mountAction(ImportItemsAction::NAME)
+            ->setActionData(['file' => $this->upload([$this->importRow()])]);
+        $this->dialogHtml($page);
+        $this->submitDisabled($page);
+
+        $this->assertSame(1, $calls);
+    }
+
+    /**
+     * @return iterable<string, array{0: ItemImportPreviewDTO, 1: string, 2?: array<string, string>}>
+     */
+    public static function refusals(): iterable
+    {
+        $totals = new InventoryTotalsDTO(1, 1, Money::zero(), 1);
+        $none = new InventoryTotalsDTO(0, 0, Money::zero(), 0);
+
+        yield 'errors in the rows' => [new ItemImportPreviewDTO([new ItemImportProblemDTO(2, ImportColumn::Quantity, ImportProblem::Required)], [], [], [], [], [], $none), 'not_imported_body'];
+        yield 'missing columns' => [new ItemImportPreviewDTO([], [ImportColumn::Location], [], [], [], [], $none), 'not_imported_columns_body'];
+        yield 'nothing to import' => [new ItemImportPreviewDTO([], [], [], [], [], [], $none), 'not_imported_empty_body'];
+        yield 'too much value' => [new ItemImportPreviewDTO([], [], [], [], [], [], $totals, totalTooHigh: true), 'not_imported_total_body'];
+        yield 'today refused' => [new ItemImportPreviewDTO([], [], [], [], [], [], $totals, DateRefusal::Future), 'not_imported_date_body', [
+            'reason' => 'inventory::messages.items.movements.validation.occurred_on.future',
+        ]];
+    }
+
+    /**
+     * @param  array<string, string>  $replaceKeys
+     */
+    #[DataProvider('refusals')]
+    public function test_each_reason_nothing_was_imported_has_its_own_words(ItemImportPreviewDTO $preview, string $key, array $replaceKeys = []): void
+    {
+        $this->app->instance(ItemImportServiceInterface::class, new readonly class($preview) implements ItemImportServiceInterface
+        {
+            public function __construct(private ItemImportPreviewDTO $preview) {}
+
+            public function preview(SpreadsheetDTO $sheet): ItemImportPreviewDTO
+            {
+                return $this->preview;
+            }
+
+            public function import(SpreadsheetDTO $sheet, ?string $actorId): ItemImportResultDTO
+            {
+                return new ItemImportResultDTO(false, $this->preview);
+            }
+        });
+
+        $replace = array_map(static fn (string $translationKey): string => (string) __($translationKey), $replaceKeys);
+
+        Livewire::test(ListInventoryItems::class)
+            ->callAction(ImportItemsAction::NAME, data: ['file' => $this->upload([$this->importRow()])])
+            ->assertNotified(Notification::make()
+                ->warning()
+                ->title(__('inventory::messages.import.notifications.not_imported_title'))
+                ->body(__('inventory::messages.import.notifications.'.$key, $replace))
+                ->persistent());
+
+        $this->assertSame([], $this->temporaryUploads());
+    }
+
+    public function test_a_file_too_large_is_refused_with_the_size_the_import_takes(): void
+    {
+        $page = Livewire::test(ListInventoryItems::class)
+            ->callAction(ImportItemsAction::NAME, data: ['file' => UploadedFile::fake()->create('inventario.csv', 3 * 1024, 'text/csv')])
+            ->assertHasActionErrors(['file']);
+
+        $this->assertContains(__('inventory::messages.import.fields.file_too_large', ['size' => '2 MB']), $page->errors()->all());
         $this->assertSame([], $this->temporaryUploads());
     }
 

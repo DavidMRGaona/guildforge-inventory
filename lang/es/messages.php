@@ -258,8 +258,9 @@ return [
         ],
         'fields' => [
             'file' => 'Hoja de cálculo',
-            'file_help' => 'Un archivo .xlsx o .csv de 2 MB como mucho y :max filas como mucho, con las columnas de la plantilla. El estado y la forma de adquisición se escriben con su nombre; la fecha, como AAAA-MM-DD o DD/MM/AAAA; los importes, con coma o punto y sin separador de miles. La fecha y los valores pueden quedar vacíos.',
-            'file_too_large' => 'El archivo pesa más de 2 MB.',
+            'file_help' => 'Un archivo .xlsx o .csv de :size como mucho y :max filas como mucho, con las columnas de la plantilla. El estado y la forma de adquisición se escriben con su nombre; la fecha, como AAAA-MM-DD o DD/MM/AAAA; los importes, con coma o punto y sin separador de miles. La fecha y los valores pueden quedar vacíos.',
+            'file_too_large' => 'El archivo pesa más de :size.',
+            'megabytes' => ':count MB',
         ],
         'template' => [
             'label' => 'Descargar la plantilla',
@@ -286,6 +287,7 @@ return [
             'problems' => '{1} :count error|[2,*] :count errores',
             'problem' => 'Fila :row, columna «:column»: :problem',
             'more_problems' => '{1} Y :count error más.|[2,*] Y :count errores más.',
+            'total_too_high' => 'Entre todos los bienes, el valor pasa de :max: revisa los importes.',
         ],
         'problems' => [
             'required' => 'está vacía',
@@ -297,11 +299,16 @@ return [
             'not_a_date' => 'no es una fecha válida (AAAA-MM-DD o DD/MM/AAAA)',
             'future_date' => 'es posterior a hoy',
             'not_an_amount' => 'no es un importe en euros sin signo ni separador de miles, con dos decimales como mucho (por ejemplo, 12,50)',
+            'amount_too_high' => 'multiplicado por la cantidad pasa de :max',
         ],
         'notifications' => [
             'imported_title' => '{1} :count bien importado|[2,*] :count bienes importados',
             'not_imported_title' => 'No se ha importado nada',
             'not_imported_body' => 'El archivo tiene errores: vuelve a subirlo en «Importar» para verlos en la vista previa.',
+            'not_imported_columns_body' => 'Al archivo le faltan columnas obligatorias o tiene alguna repetida: compáralo con la plantilla.',
+            'not_imported_empty_body' => 'El archivo no tiene ningún bien que importar.',
+            'not_imported_total_body' => 'Entre todos los bienes, el valor pasa de lo que se puede guardar: revisa los importes.',
+            'not_imported_date_body' => 'Hoy no se puede importar: :reason',
             'failed_title' => 'No se ha podido guardar la importación',
             'failed_body' => 'No se ha guardado nada. Vuelve a intentarlo dentro de un rato.',
             'unreadable_title' => 'No se ha podido leer el archivo',

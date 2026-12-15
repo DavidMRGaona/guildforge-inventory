@@ -32,6 +32,16 @@ final class ListInventoryItems extends ListRecords
     }
 
     /**
+     * Closing or cancelling «Importar» deletes the upload it holds
+     */
+    public function unmountAction(string|bool|null $cancelParentActions = null): void
+    {
+        ImportItemsAction::forgetWhenClosing($this);
+
+        parent::unmountAction($cancelParentActions);
+    }
+
+    /**
      * @return array<Action>
      */
     protected function getHeaderActions(): array

@@ -258,8 +258,9 @@ return [
         ],
         'fields' => [
             'file' => 'Spreadsheet',
-            'file_help' => 'An .xlsx or .csv file of 2 MB and :max rows at most, with the template\'s columns. Condition and acquisition type are written by their name; the date as YYYY-MM-DD or DD/MM/YYYY; amounts with a comma or a point and no thousands separator. Date and values may be left empty.',
-            'file_too_large' => 'The file is larger than 2 MB.',
+            'file_help' => 'An .xlsx or .csv file of :size and :max rows at most, with the template\'s columns. Condition and acquisition type are written by their name; the date as YYYY-MM-DD or DD/MM/YYYY; amounts with a comma or a point and no thousands separator. Date and values may be left empty.',
+            'file_too_large' => 'The file is larger than :size.',
+            'megabytes' => ':count MB',
         ],
         'template' => [
             'label' => 'Download the template',
@@ -286,6 +287,7 @@ return [
             'problems' => '{1} :count error|[2,*] :count errors',
             'problem' => 'Row :row, column «:column»: :problem',
             'more_problems' => '{1} And :count more error.|[2,*] And :count more errors.',
+            'total_too_high' => 'All the items together are worth more than :max: check the amounts.',
         ],
         'problems' => [
             'required' => 'is empty',
@@ -297,11 +299,16 @@ return [
             'not_a_date' => 'is not a valid date (YYYY-MM-DD or DD/MM/YYYY)',
             'future_date' => 'is after today',
             'not_an_amount' => 'is not an amount of euros without sign or thousands separator, with two decimals at most (for example, 12.50)',
+            'amount_too_high' => 'times the quantity is more than :max',
         ],
         'notifications' => [
             'imported_title' => '{1} :count item imported|[2,*] :count items imported',
             'not_imported_title' => 'Nothing was imported',
             'not_imported_body' => 'The file has errors: upload it again in «Import» to see them in the preview.',
+            'not_imported_columns_body' => 'The file lacks required columns or repeats one: compare it with the template.',
+            'not_imported_empty_body' => 'The file has no item to import.',
+            'not_imported_total_body' => 'All the items together are worth more than can be stored: check the amounts.',
+            'not_imported_date_body' => 'Nothing can be imported today: :reason',
             'failed_title' => 'The import could not be saved',
             'failed_body' => 'Nothing was saved. Try again in a while.',
             'unreadable_title' => 'The file could not be read',

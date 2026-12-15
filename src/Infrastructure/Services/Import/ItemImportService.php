@@ -109,6 +109,7 @@ final readonly class ItemImportService implements ItemImportServiceInterface
         $units = 0;
         $value = Money::zero();
         $unvalued = 0;
+        $totalTooHigh = false;
 
         foreach ($sheet->rows as $sheetRow) {
             $row = ItemImportRowParser::parse($sheetRow, $headers, $today);
@@ -125,7 +126,14 @@ final readonly class ItemImportService implements ItemImportServiceInterface
             $units += $row->quantity;
 
             if ($row->unitValue instanceof Money) {
-                $value = $value->plus($row->unitValue->times($row->quantity));
+                // Each row fits in an amount (the parser saw to it); the sum is compared before adding
+                $rowValue = $row->unitValue->times($row->quantity);
+
+                if ($rowValue->cents > Money::MAX_CENTS - $value->cents) {
+                    $totalTooHigh = true;
+                } else {
+                    $value = $value->plus($rowValue);
+                }
             } else {
                 $unvalued++;
             }
@@ -140,6 +148,7 @@ final readonly class ItemImportService implements ItemImportServiceInterface
             newLocations: $newLocations->names(),
             totals: new InventoryTotalsDTO(count($valid), $units, $value, $unvalued),
             importDateRefusal: $dateRefusal,
+            totalTooHigh: $totalTooHigh,
         ), 'rows' => $valid];
     }
 
