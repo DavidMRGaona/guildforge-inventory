@@ -263,7 +263,6 @@ final class ImportItemsActionTest extends ModuleTestCase
         yield 'errors in the rows' => [new ItemImportPreviewDTO([new ItemImportProblemDTO(2, ImportColumn::Quantity, ImportProblem::Required)], [], [], [], [], [], $none), 'not_imported_body'];
         yield 'missing columns' => [new ItemImportPreviewDTO([], [ImportColumn::Location], [], [], [], [], $none), 'not_imported_columns_body'];
         yield 'nothing to import' => [new ItemImportPreviewDTO([], [], [], [], [], [], $none), 'not_imported_empty_body'];
-        yield 'too much value' => [new ItemImportPreviewDTO([], [], [], [], [], [], $totals, totalTooHigh: true), 'not_imported_total_body'];
         yield 'today refused' => [new ItemImportPreviewDTO([], [], [], [], [], [], $totals, DateRefusal::Future), 'not_imported_date_body', [
             'reason' => 'inventory::messages.items.movements.validation.occurred_on.future',
         ]];

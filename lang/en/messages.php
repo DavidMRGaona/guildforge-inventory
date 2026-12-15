@@ -125,6 +125,7 @@ return [
         'money_decimal' => '.',
         'money_thousands' => ',',
         'unvalued' => 'Not valued',
+        'invalid_amount' => 'Invalid amount',
         'unknown_date' => 'Unknown date',
         'validation' => [
             'acquired_on' => [
@@ -458,7 +459,6 @@ return [
             'problems' => '{1} :count error|[2,*] :count errors',
             'problem' => 'Row :row, column «:column»: :problem',
             'more_problems' => '{1} And :count more error.|[2,*] And :count more errors.',
-            'total_too_high' => 'All the items together are worth more than :max: check the amounts.',
         ],
         'problems' => [
             'required' => 'is empty',
@@ -479,7 +479,6 @@ return [
             'not_imported_body' => 'The file has errors: upload it again in «Import» to see them in the preview.',
             'not_imported_columns_body' => 'The file lacks required columns or repeats one: compare it with the template.',
             'not_imported_empty_body' => 'The file has no item to import.',
-            'not_imported_total_body' => 'All the items together are worth more than can be stored: check the amounts.',
             'not_imported_date_body' => 'Nothing can be imported today: :reason',
             'failed_title' => 'The import could not be saved',
             'failed_body' => 'Nothing was saved. Try again in a while.',

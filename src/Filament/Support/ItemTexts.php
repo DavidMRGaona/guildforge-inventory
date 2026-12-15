@@ -140,11 +140,24 @@ final class ItemTexts
     }
 
     /**
-     * An amount as stored ("1234.50"), or «Sin valorar» when there is none
+     * An amount as stored ("1234.50"), «Sin valorar» when there is none, or «Importe no válido»
+     * for one written around the module that cannot be read (a sign, more decimals)
      */
     public static function storedMoney(mixed $stored): string
     {
-        return is_string($stored) && $stored !== '' ? self::money(Money::fromDecimal($stored)) : self::text('unvalued');
+        if (! is_string($stored) || $stored === '') {
+            return self::text('unvalued');
+        }
+
+        return Money::isDecimal($stored) ? self::money(Money::fromDecimal($stored)) : self::invalidAmount();
+    }
+
+    /**
+     * What a stored amount that cannot be read shows: never an error page
+     */
+    public static function invalidAmount(): string
+    {
+        return self::text('invalid_amount');
     }
 
     /**

@@ -275,8 +275,8 @@ final class InventoryItemResource extends BaseResource
 
                 TextColumn::make('total_value')
                     ->label(self::text('fields.total_value'))
-                    ->state(static fn (InventoryItemModel $record): string => $record->unit_value === null
-                        ? ItemTexts::storedMoney(null)
+                    ->state(static fn (InventoryItemModel $record): string => $record->unit_value === null || ! Money::isDecimal($record->unit_value)
+                        ? ItemTexts::storedMoney($record->unit_value)
                         // Never fails, whatever a row written around the module holds
                         : ItemTexts::sum(CentsSum::product(Money::fromDecimal($record->unit_value)->cents, $record->quantity)))
                     ->visibleFrom('sm'),
@@ -512,11 +512,6 @@ final class InventoryItemResource extends BaseResource
     }
 
     /**
-     * Euros with two decimals at most, never negative; empty means unknown. Checked as Money reads
-     * it, so a value the browser takes as a number but is no amount («.5», «+5», «-0») is refused
-     * on the field
-     */
-    /**
      * The units times the unit value are never worth more than an amount holds: the units being
      * acquired when creating, those in force when editing. The service checks it again under the
      * item's lock, so units adjusted meanwhile count.
@@ -548,6 +543,11 @@ final class InventoryItemResource extends BaseResource
         return is_int($units) && $units >= 1 && $units <= self::MAX_UNITS ? $units : null;
     }
 
+    /**
+     * Euros with two decimals at most, never negative; empty means unknown. Checked as Money reads
+     * it, so a value the browser takes as a number but is no amount («.5», «+5», «-0») is refused
+     * on the field
+     */
     private static function amountInput(string $name): TextInput
     {
         return TextInput::make($name)

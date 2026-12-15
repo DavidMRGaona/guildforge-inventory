@@ -106,6 +106,10 @@ final readonly class Money
     }
 
     /**
+     * The amount times a quantity, up to what an integer holds. It never applies an item's cap
+     * (Money::MAX_CENTS): a closing's copy may be worth more than an item may be now. The cap is
+     * fitsTimes().
+     *
      * @throws InvalidArgumentException when the quantity is negative
      * @throws AmountOutOfRangeException when the product is past what an integer holds
      */

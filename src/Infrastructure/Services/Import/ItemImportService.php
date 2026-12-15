@@ -31,6 +31,7 @@ use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
+use Modules\Inventory\Domain\ValueObjects\CentsSum;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\InventoryWriteLock;
@@ -93,7 +94,6 @@ final readonly class ItemImportService implements ItemImportServiceInterface
                 newLocations: $preview->newLocations,
                 totals: $preview->totals,
                 importDateRefusal: $refused->reason,
-                totalTooHigh: $preview->totalTooHigh,
             ));
         } catch (QueryException|CatalogueNameTakenException|CatalogueEntryNotFoundException $exception) {
             // Rolled back: nothing of the file was kept
@@ -132,9 +132,8 @@ final readonly class ItemImportService implements ItemImportServiceInterface
         $newCategories = new NewCatalogueNames($this->storedNames(InventoryCategoryModel::query()->pluck('name')->all()));
         $newLocations = new NewCatalogueNames($this->storedNames(InventoryLocationModel::query()->pluck('name')->all()));
         $units = 0;
-        $value = Money::zero();
+        $value = CentsSum::zero();
         $unvalued = 0;
-        $totalTooHigh = false;
 
         foreach ($sheet->rows as $sheetRow) {
             $row = ItemImportRowParser::parse($sheetRow, $headers, $today);
@@ -151,14 +150,9 @@ final readonly class ItemImportService implements ItemImportServiceInterface
             $units += $row->quantity;
 
             if ($row->unitValue instanceof Money) {
-                // Each row fits in an amount (the parser saw to it); the sum is compared before adding
-                $rowValue = $row->unitValue->times($row->quantity);
-
-                if ($rowValue->cents > Money::MAX_CENTS - $value->cents) {
-                    $totalTooHigh = true;
-                } else {
-                    $value = $value->plus($rowValue);
-                }
+                // Each row is within the rule (the parser saw to it); together they add up through
+                // CentsSum, out of range rather than a float, as the list and the closings do
+                $value = $value->plusSum(CentsSum::product($row->unitValue->cents, $row->quantity));
             } else {
                 $unvalued++;
             }
@@ -171,9 +165,8 @@ final readonly class ItemImportService implements ItemImportServiceInterface
             unknownColumns: $headers->unknown,
             newCategories: $newCategories->names(),
             newLocations: $newLocations->names(),
-            totals: new InventoryTotalsDTO(count($valid), $units, $value, $unvalued),
+            totals: new InventoryTotalsDTO(count($valid), $units, $value->money(), $unvalued),
             importDateRefusal: $dateRefusal,
-            totalTooHigh: $totalTooHigh,
         ), 'rows' => $valid];
     }
 

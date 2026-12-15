@@ -125,6 +125,7 @@ return [
         'money_decimal' => ',',
         'money_thousands' => '.',
         'unvalued' => 'Sin valorar',
+        'invalid_amount' => 'Importe no válido',
         'unknown_date' => 'Fecha desconocida',
         'validation' => [
             'acquired_on' => [
@@ -458,7 +459,6 @@ return [
             'problems' => '{1} :count error|[2,*] :count errores',
             'problem' => 'Fila :row, columna «:column»: :problem',
             'more_problems' => '{1} Y :count error más.|[2,*] Y :count errores más.',
-            'total_too_high' => 'Entre todos los bienes, el valor pasa de :max: revisa los importes.',
         ],
         'problems' => [
             'required' => 'está vacía',
@@ -479,7 +479,6 @@ return [
             'not_imported_body' => 'El archivo tiene errores: vuelve a subirlo en «Importar» para verlos en la vista previa.',
             'not_imported_columns_body' => 'Al archivo le faltan columnas obligatorias o tiene alguna repetida: compáralo con la plantilla.',
             'not_imported_empty_body' => 'El archivo no tiene ningún bien que importar.',
-            'not_imported_total_body' => 'Entre todos los bienes, el valor pasa de lo que se puede guardar: revisa los importes.',
             'not_imported_date_body' => 'Hoy no se puede importar: :reason',
             'failed_title' => 'No se ha podido guardar la importación',
             'failed_body' => 'No se ha guardado nada. Vuelve a intentarlo dentro de un rato.',

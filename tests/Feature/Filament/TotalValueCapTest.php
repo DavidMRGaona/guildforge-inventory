@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Modules\Inventory\Tests\Feature\Filament;
 
 use Filament\Actions\Testing\TestAction;
-use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Modules\Inventory\Application\Authorization\InventoryPermissions;
+use Modules\Inventory\Application\DTOs\RetirementDTO;
+use Modules\Inventory\Application\Services\ClosingServiceInterface;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\ClosingRefusal;
@@ -196,10 +197,6 @@ final class TotalValueCapTest extends ModuleTestCase
 
     public function test_the_list_tells_a_total_out_of_range_never_an_error_page(): void
     {
-        if (DB::connection()->getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('PostgreSQL answers sums of bigints as numeric');
-        }
-
         // Rows written around the module, worth together more than an integer of cents holds
         $this->manyItems(2, ['quantity' => 9_000_000, 'unit_value' => '9999999999.99']);
 
@@ -225,6 +222,27 @@ final class TotalValueCapTest extends ModuleTestCase
             ->assertNotified(ClosingTexts::refusal(ClosingRefusal::TotalOutOfRange));
 
         $this->assertSame(0, InventoryClosingModel::query()->count());
+    }
+
+    public function test_a_closing_copies_an_item_worth_more_then_than_an_item_may_be_now_and_adds_it_up_exactly(): void
+    {
+        $items = app(ItemServiceInterface::class);
+        // Ten chairs at 100 € in 2025; nine sold in 2026, and the one left valued at the most an item may be
+        $item = $items->create($this->newItem($this->category->id, $this->location->id, 10, ['unitValue' => '100.00', 'acquiredOn' => '2025-03-01']), null);
+        $items->retire($item->id, new RetirementDTO(9, 'sold', '2026-02-01', null), null);
+        $items->update($item->id, $this->details($this->category->id, ['unitValue' => '9999999999.99', 'acquiredOn' => '2025-03-01']), null);
+
+        $preview = app(ClosingServiceInterface::class)->preview('2025-12-31');
+        $closing = app(ClosingServiceInterface::class)->close('Ejercicio 2025', '2025-12-31', null);
+
+        // The copy holds the ten units of then at today's unit value: past what an item may be worth
+        $this->assertSame(10 * Money::MAX_CENTS, $preview->value?->cents);
+        $this->assertSame(10 * Money::MAX_CENTS, $closing->totalValue->cents);
+        $this->assertSame(10 * Money::MAX_CENTS, InventoryClosingItemModel::query()->sole()->total_value_cents);
+
+        Livewire::test(ViewInventoryClosing::class, ['record' => $closing->id])
+            ->assertOk()
+            ->assertSee('99.999.999.999,90 €');
     }
 
     public function test_the_closing_page_adds_up_huge_copies_without_failing(): void

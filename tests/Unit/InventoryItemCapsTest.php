@@ -32,17 +32,26 @@ final class InventoryItemCapsTest extends TestCase
         InventoryItem::acquire('id', $this->details(), 'location', InventoryItem::MAX_UNITS + 1, null);
     }
 
-    public function test_a_stored_item_never_holds_more_than_the_largest_number_of_units(): void
+    public function test_a_stored_item_is_read_as_it_is_whatever_the_rule_says(): void
+    {
+        // Rows written around the module are read, so they can still be retired, moved, corrected or deleted
+        $item = InventoryItem::restore('id', $this->details(Money::fromCents(Money::MAX_CENTS)), 'location', InventoryItem::MAX_UNITS + 1, InventoryItem::MAX_UNITS + 5, null);
+
+        $this->assertSame(InventoryItem::MAX_UNITS + 1, $item->quantity);
+        $this->assertSame(InventoryItem::MAX_UNITS + 5, $item->initialQuantity);
+    }
+
+    public function test_a_stored_item_still_needs_the_minimums(): void
     {
         try {
-            InventoryItem::restore('id', $this->details(), 'location', InventoryItem::MAX_UNITS + 1, 1, null);
-            $this->fail('An item was restored with more units in force than allowed');
+            InventoryItem::restore('id', $this->details(), 'location', -1, 1, null);
+            $this->fail('An item was restored with negative units');
         } catch (InvalidArgumentException) {
         }
 
         $this->expectException(InvalidArgumentException::class);
 
-        InventoryItem::restore('id', $this->details(), 'location', 1, InventoryItem::MAX_UNITS + 1, null);
+        InventoryItem::restore('id', $this->details(), 'location', 0, 0, null);
     }
 
     public function test_an_item_is_acquired_worth_at_most_the_largest_amount(): void
@@ -72,15 +81,42 @@ final class InventoryItemCapsTest extends TestCase
         InventoryItem::acquire('id', $this->details(Money::fromCents(Money::MAX_CENTS)), 'location', 2, null);
     }
 
-    public function test_a_stored_item_is_never_worth_more_than_the_largest_amount(): void
+    public function test_an_item_stored_past_the_rule_is_retired_and_moved_as_any_other(): void
     {
-        $largest = Money::largestFitting(10);
+        $item = $this->pastTheRule();
 
-        $this->assertSame(10, InventoryItem::restore('id', $this->details($largest), 'location', 10, 1, null)->quantity);
+        $item->retire(1, false);
+        $item->relocate('another');
+
+        $this->assertSame(3, $item->quantity);
+        $this->assertSame('another', $item->locationId);
+    }
+
+    public function test_an_item_stored_past_the_rule_is_put_right_by_lowering_its_value_or_its_count(): void
+    {
+        $item = $this->pastTheRule();
+        $item->revise($this->details(Money::largestFitting(4)));
+        $this->assertSame(Money::largestFitting(4)->cents, $item->details->unitValue?->cents);
+
+        $item = $this->pastTheRule();
+        $item->adjustCount(1);
+        $this->assertSame(1, $item->quantity);
+    }
+
+    public function test_a_change_that_leaves_an_item_past_the_rule_is_refused(): void
+    {
+        $item = $this->pastTheRule();
+
+        try {
+            $item->revise($this->details(Money::fromCents(Money::MAX_CENTS - 1)));
+            $this->fail('A correction left the item worth more than an amount holds');
+        } catch (ItemValueTooHighException $refused) {
+            $this->assertSame(4, $refused->quantity);
+        }
 
         $this->expectException(ItemValueTooHighException::class);
 
-        InventoryItem::restore('id', $this->details(Money::fromCents($largest->cents + 1)), 'location', 10, 1, null);
+        $item->adjustCount(3);
     }
 
     public function test_a_retired_item_may_keep_any_unit_value(): void
@@ -153,6 +189,14 @@ final class InventoryItemCapsTest extends TestCase
         $this->assertSame(InventoryItem::MAX_UNITS, InventoryItem::maxUnitsFor(Money::zero()));
         $this->assertSame(50, InventoryItem::maxUnitsFor(Money::fromCents(intdiv(Money::MAX_CENTS, 50))));
         $this->assertSame(1, InventoryItem::maxUnitsFor(Money::fromCents(Money::MAX_CENTS)));
+    }
+
+    /**
+     * Four units at the largest unit value: written around the module, past the rule
+     */
+    private function pastTheRule(): InventoryItem
+    {
+        return InventoryItem::restore('id', $this->details(Money::fromCents(Money::MAX_CENTS)), 'location', 4, 4, null);
     }
 
     private function details(?Money $unitValue = null): ItemDetails

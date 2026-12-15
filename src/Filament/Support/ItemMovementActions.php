@@ -160,7 +160,8 @@ final class ItemMovementActions
                     // Never worth more than an amount holds; checked again under the lock
                     ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($record): void {
                         $units = filter_var($value, FILTER_VALIDATE_INT);
-                        $unitValue = $record->unit_value === null ? null : Money::fromDecimal($record->unit_value);
+                        // One written around the module that cannot be read is the service's to refuse
+                        $unitValue = $record->unit_value !== null && Money::isDecimal($record->unit_value) ? Money::fromDecimal($record->unit_value) : null;
 
                         if (is_int($units) && $unitValue instanceof Money && $units > 0 && ! $unitValue->fitsTimes($units)) {
                             $fail(ItemTexts::quantityTooHigh($unitValue));
@@ -275,7 +276,8 @@ final class ItemMovementActions
         try {
             $change(is_string($actor) ? $actor : null);
         } catch (ItemValueTooHighException $refused) {
-            // Only a count is refused so: its unit value changed while the dialog was open
+            // Only a count adjustment checks the value (retiring and moving never raise it): its
+            // unit value changed while the dialog was open, or the item was already past the rule
             throw ValidationException::withMessages([
                 'mountedActions.0.data.quantity' => ItemTexts::quantityTooHigh($refused->unitValue),
             ]);

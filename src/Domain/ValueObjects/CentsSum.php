@@ -9,7 +9,7 @@ namespace Modules\Inventory\Domain\ValueObjects;
  * is out of range (`cents` null) and stays so, whatever is added after. Every total of many
  * items adds up through it (the list, closings, exports and printouts). An item is worth at most
  * Money::MAX_CENTS, so a total only goes out of range past about nine million items at that
- * value, or with data written around the module; either way it is told, never cut nor a 500.
+ * value, or with data written around the module; either way it is told, never cut.
  */
 final readonly class CentsSum
 {
@@ -23,8 +23,9 @@ final readonly class CentsSum
     /**
      * A sum the database worked out: an integer, or the text PostgreSQL answers for a sum of
      * bigints (numeric). Read digit by digit, so a sum past what an integer holds is out of
-     * range rather than cut to PHP_INT_MAX as a cast would; anything that is not whole cents
-     * (a float, a fraction, a sign) is out of range too.
+     * range rather than cut to PHP_INT_MAX as a cast would. Zeros after a point are taken (a
+     * numeric with a scale); anything else that is not whole cents (a float, a fraction, a sign)
+     * is out of range too.
      */
     public static function fromDatabase(mixed $value): self
     {
@@ -32,11 +33,12 @@ final readonly class CentsSum
             return new self($value >= 0 ? $value : null);
         }
 
-        if (! is_string($value) || preg_match('/^\d+$/D', $value) !== 1) {
+        // Whole cents only: a numeric answered with a scale ("123.00") is still whole
+        if (! is_string($value) || preg_match('/^(\d+)(?:\.0+)?$/D', $value, $parts) !== 1) {
             return new self(null);
         }
 
-        $digits = ltrim($value, '0');
+        $digits = ltrim($parts[1], '0');
         $max = (string) PHP_INT_MAX;
 
         if ($digits === '') {

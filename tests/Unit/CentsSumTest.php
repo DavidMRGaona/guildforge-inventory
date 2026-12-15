@@ -67,6 +67,10 @@ final class CentsSumTest extends TestCase
         $this->assertSame(1257, CentsSum::fromDatabase('1257')->cents);
         $this->assertSame(PHP_INT_MAX, CentsSum::fromDatabase((string) PHP_INT_MAX)->cents);
         $this->assertSame(5, CentsSum::fromDatabase('0005')->cents);
+        // A numeric with a scale, as another expression might answer it, is still whole cents
+        $this->assertSame(1257, CentsSum::fromDatabase('1257.00')->cents);
+        $this->assertSame(1257, CentsSum::fromDatabase('1257.0')->cents);
+        $this->assertSame(PHP_INT_MAX, CentsSum::fromDatabase(PHP_INT_MAX.'.000')->cents);
     }
 
     public function test_a_sum_from_the_database_past_what_an_integer_holds_is_out_of_range_never_cut(): void
@@ -79,6 +83,8 @@ final class CentsSumTest extends TestCase
     {
         $this->assertFalse(CentsSum::fromDatabase(1.8e19)->isKnown());
         $this->assertFalse(CentsSum::fromDatabase('12.5')->isKnown());
+        $this->assertFalse(CentsSum::fromDatabase('12.')->isKnown());
+        $this->assertFalse(CentsSum::fromDatabase('9223372036854775808.00')->isKnown());
         $this->assertFalse(CentsSum::fromDatabase('-3')->isKnown());
         $this->assertFalse(CentsSum::fromDatabase(-3)->isKnown());
         $this->assertFalse(CentsSum::fromDatabase(null)->isKnown());

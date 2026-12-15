@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Integration;
 
-use Illuminate\Support\Facades\DB;
 use Modules\Inventory\Application\Services\ClosingServiceInterface;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\ClosingRefusal;
@@ -13,6 +12,7 @@ use Modules\Inventory\Domain\Repositories\ClosingRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Queries\InventoryTotalsQuery;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Tests\Support\Modules\ModuleTestCase;
@@ -58,11 +58,6 @@ final class TotalsAtTheLimitTest extends ModuleTestCase
 
     public function test_the_list_tells_a_total_past_what_an_integer_holds_as_out_of_range(): void
     {
-        if (DB::connection()->getDriverName() !== 'pgsql') {
-            // SQLite refuses to add integers past its own limit; production runs on PostgreSQL
-            $this->markTestSkipped('PostgreSQL answers sums of bigints as numeric');
-        }
-
         // Rows written around the module: two of them already pass what an integer holds
         $this->manyItems(2, ['quantity' => self::UNITS_NEAR_THE_LIMIT, 'unit_value' => '9999999999.99']);
 
@@ -70,6 +65,20 @@ final class TotalsAtTheLimitTest extends ModuleTestCase
 
         $this->assertSame(2, $totals->items);
         $this->assertSame(2 * self::UNITS_NEAR_THE_LIMIT, $totals->units);
+        $this->assertNull($totals->value);
+    }
+
+    public function test_the_list_tells_a_row_past_what_a_bigint_holds_as_out_of_range(): void
+    {
+        // One row written around the module whose units times its value already pass a bigint
+        $this->manyItems(1, ['quantity' => 2_000_000_000, 'unit_value' => '9999999999.99']);
+        $this->manyItems(1, ['quantity' => 3, 'unit_value' => null]);
+
+        $totals = (new InventoryTotalsQuery)->of(InventoryItemModel::query());
+
+        $this->assertSame(2, $totals->items);
+        $this->assertSame(2_000_000_003, $totals->units);
+        $this->assertSame(1, $totals->unvalued);
         $this->assertNull($totals->value);
     }
 
@@ -103,6 +112,29 @@ final class TotalsAtTheLimitTest extends ModuleTestCase
         }
 
         $this->assertSame(0, InventoryClosingModel::query()->count());
+    }
+
+    public function test_copies_of_items_worth_more_then_than_now_that_add_up_past_an_integer_refuse_the_closing(): void
+    {
+        // 93 items of one unit at the largest value, each with 99 999 units retired after the day:
+        // then they were 100 000 units each, and together worth more than an integer of cents holds
+        $this->manyItems(93, ['quantity' => 1, 'initial_quantity' => InventoryItem::MAX_UNITS, 'unit_value' => '9999999999.99', 'acquired_on' => '2025-01-10']);
+
+        foreach (InventoryItemModel::query()->pluck('id') as $id) {
+            InventoryMovementModel::query()->create(['item_id' => $id, 'type' => 'retired', 'quantity_delta' => 1 - InventoryItem::MAX_UNITS, 'retirement_reason' => 'sold', 'occurred_on' => '2026-02-01']);
+        }
+
+        $preview = $this->service()->preview('2025-12-31');
+
+        $this->assertSame(93 * InventoryItem::MAX_UNITS, $preview->units);
+        $this->assertNull($preview->value);
+
+        try {
+            $this->service()->close('Ejercicio 2025', '2025-12-31', null);
+            $this->fail('A closing was stored with a total out of range');
+        } catch (ClosingRefusedException $refused) {
+            $this->assertSame(ClosingRefusal::TotalOutOfRange, $refused->reason);
+        }
     }
 
     public function test_a_closing_counts_more_units_than_an_integer_column_holds(): void
