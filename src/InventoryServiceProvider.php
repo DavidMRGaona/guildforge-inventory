@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory;
 
 use App\Application\Media\Contracts\MediaUsageSourceInterface;
+use App\Application\Modules\DTOs\PanelScriptDTO;
 use App\Application\Modules\DTOs\PermissionDTO;
 use App\Modules\ModuleServiceProvider;
 use Modules\Inventory\Application\Services\BarcodeLookupInterface;
@@ -20,6 +21,8 @@ use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use Modules\Inventory\Filament\Media\InventoryItemPhotoMediaSource;
+use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\CreateInventoryItem;
+use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInventoryItem;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -95,6 +98,19 @@ final class InventoryServiceProvider extends ModuleServiceProvider
     public function registerMediaSources(): array
     {
         return [InventoryItemPhotoMediaSource::class];
+    }
+
+    /**
+     * The barcode scanner, built with the module and loaded by the core on the create and edit
+     * pages of an item only, the two that open the camera (AllowCameraOnThisPage)
+     *
+     * @return list<PanelScriptDTO>
+     */
+    public function registerPanelScripts(): array
+    {
+        return [
+            new PanelScriptDTO('resources/js/panel/barcodeScanner.ts', [CreateInventoryItem::class, EditInventoryItem::class]),
+        ];
     }
 
     /**

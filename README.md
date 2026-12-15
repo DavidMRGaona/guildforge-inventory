@@ -10,4 +10,4 @@ Por ahora el módulo trae sus permisos (`inventory.view_any`, `inventory.manage`
 
 Código de barras: en el alta y en la edición, el campo «Código de barras» acepta EAN-13, EAN-8, UPC-A e ISBN (se guarda normalizado; un ISBN-10 como ISBN-13). Se escribe, se pasa con un lector USB o Bluetooth o se lee con la cámara trasera del móvil con «Escanear»; la cámara solo se permite en esas dos páginas. Si otro bien tiene el mismo código, se ofrece copiar su nombre, categoría, descripción y foto (la foto se comparte); si es un ISBN, se consulta Open Library (solo el número, desde el servidor, 20 consultas por minuto y cuenta) para rellenar título, autoría y editorial, y la portada se descarga al guardar. Un fallo solo avisa: el bien se guarda igual.
 
-Requiere el core 3.102.0 o posterior.
+Requiere el core 3.103.0 o posterior.

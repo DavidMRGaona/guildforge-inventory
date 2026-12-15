@@ -14,7 +14,7 @@ import {
     readTexts,
     type ScannerProblem,
     type ScannerTexts,
-} from './scannerSupport';
+} from '../scanner/scannerSupport';
 
 interface InventoryBarcodeScanner {
     scan(): Promise<string | null>;

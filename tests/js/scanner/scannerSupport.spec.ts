@@ -4,7 +4,7 @@ import {
     problemFromError,
     readTexts,
     TEXT_KEYS,
-} from '../../../resources/js/panel/scannerSupport';
+} from '../../../resources/js/scanner/scannerSupport';
 
 function element(value: string | null): Element {
     const div = document.createElement('div');

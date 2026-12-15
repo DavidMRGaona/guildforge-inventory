@@ -24,7 +24,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
@@ -111,19 +110,11 @@ final class InventoryItemResource extends BaseResource
 
     public static function form(Schema $schema): Schema
     {
-        /** @var view-string $scanner */
-        $scanner = BarcodeScannerAsset::VIEW;
-
         return $schema->components([
             Section::make(self::text('sections.item'))
                 ->columns(2)
                 ->schema([
                     self::barcodeInput(),
-
-                    // The scanner's script and texts, with the form: on its two pages only
-                    View::make($scanner)
-                        ->viewData(BarcodeScannerAsset::viewData())
-                        ->columnSpanFull(),
 
                     TextInput::make('name')
                         ->label(self::text('fields.name'))
@@ -438,6 +429,8 @@ final class InventoryItemResource extends BaseResource
             ->extraInputAttributes([
                 'autocomplete' => 'off',
                 'enterkeyhint' => 'search',
+                // The scanner's dialog texts; its script is the core's to load (registerPanelScripts)
+                BarcodeScannerAsset::TEXTS_ATTRIBUTE => BarcodeScannerAsset::texts(),
                 'x-on:keydown.enter.prevent' => '$event.target.blur()',
             ])
             ->suffixAction(
