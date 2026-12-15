@@ -83,8 +83,8 @@ final readonly class ClosingService implements ClosingServiceInterface
         $day = $this->date($closedOn);
 
         return DB::transaction(function () use ($label, $day, $actorId): Closing {
-            // First: no movement written, item deleted or item added until it is stored, and none
-            // waiting now. They check their dates again under these locks, so they see it after
+            // First: no movement, new item, import or deletion until it is stored, and none under
+            // way now. They check again once they get the lock, so they see it after
             $this->writeLock->forClosing();
             $refusal = $this->refusal($label, $day->format('Y-m-d'));
 

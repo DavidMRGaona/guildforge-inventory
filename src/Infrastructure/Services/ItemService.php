@@ -68,7 +68,7 @@ final readonly class ItemService implements ItemServiceInterface
 
         DB::transaction(function () use ($item, $actorId): void {
             // Checked again with no closing made meanwhile: one made since the first check refuses it
-            $this->writeLock->forNewItem($item->details->categoryId);
+            $this->writeLock->forWriting();
             $this->assertAcquisitionDateAllowed($this->acquisitionDates->refusal($item->details->acquiredOn));
 
             $this->items->save($item);
@@ -130,6 +130,8 @@ final readonly class ItemService implements ItemServiceInterface
         $occurredOn = $this->movementDate($data->occurredOn);
 
         return DB::transaction(function () use ($id, $data, $reason, $occurredOn, $actorId): InventoryItem {
+            // No closing made meanwhile: one made since the first check refuses it
+            $this->writeLock->forWriting();
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
             $this->assertMovementDateAllowed($occurredOn);
             // Checked against the units in force now, under the lock, whatever the form offered
@@ -148,6 +150,8 @@ final readonly class ItemService implements ItemServiceInterface
         $occurredOn = $this->movementDate($data->occurredOn);
 
         return DB::transaction(function () use ($id, $data, $occurredOn, $actorId): InventoryItem {
+            // No closing made meanwhile: one made since the first check refuses it
+            $this->writeLock->forWriting();
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
             $this->assertMovementDateAllowed($occurredOn);
             $from = $this->locations->find($item->locationId) ?? throw CatalogueEntryNotFoundException::withId($item->locationId);
@@ -168,6 +172,8 @@ final readonly class ItemService implements ItemServiceInterface
         $occurredOn = $this->movementDate($data->occurredOn);
 
         return DB::transaction(function () use ($id, $data, $occurredOn, $actorId): InventoryItem {
+            // No closing made meanwhile: one made since the first check refuses it
+            $this->writeLock->forWriting();
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
             $this->assertMovementDateAllowed($occurredOn);
             $difference = $item->adjustCount($data->quantity);
@@ -183,7 +189,8 @@ final readonly class ItemService implements ItemServiceInterface
     public function delete(string $id): void
     {
         DB::transaction(function () use ($id): void {
-            // Locked first: a closing copying it meanwhile waits for this, or this for it
+            // No closing made meanwhile: one copying it waits for this, or this for it and refuses
+            $this->writeLock->forWriting();
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
 
             if ($this->closings->anyHolds($id)) {
@@ -241,8 +248,8 @@ final readonly class ItemService implements ItemServiceInterface
 
     /**
      * The day a retirement, relocation or count adjustment happened, as MovementDateRule allows
-     * it: never after today, and after the last closing. Checked first, and again once the item
-     * is locked (assertMovementDateAllowed), when no closing can be made until this one ends
+     * it: never after today, and after the last closing. Checked first, and again inside the
+     * transaction (assertMovementDateAllowed) once no closing can be made until it ends
      *
      * @throws MovementDateRefusedException
      * @throws InvalidArgumentException when it is not a date written as Y-m-d

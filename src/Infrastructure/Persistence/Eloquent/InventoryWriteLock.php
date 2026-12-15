@@ -4,47 +4,52 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Infrastructure\Persistence\Eloquent;
 
-use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
-use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
- * What keeps the closing rule of the dates true while two people write at once. A closing locks
- * every item and then every category until it is stored; a movement checks its date again with
- * its item locked, and an item added by hand or an import checks its date again with the
- * categories it writes under locked for sharing. Whichever comes second waits, and then either sees the new closing (and is
- * refused) or is seen by it (and copied). Items first, categories after: a correction of an item
- * holds the item and then touches its new category, so the other order could deadlock.
+ * What keeps the closing rule of the dates true while two people write at once: one row of
+ * `inventory_locks`, which exists whatever the inventory holds. A closing locks it for itself
+ * until it is stored; a movement, an item added by hand, an import and a deletion share it and
+ * check their date (or whether the item was copied) again once they hold it. Whichever comes
+ * second waits, and then either sees the new closing (and is refused) or is seen by it (and
+ * copied). Writes share it, so they never wait for each other.
  *
- * Only PostgreSQL takes these locks; SQLite writes one transaction at a time anyway. Not final:
- * the tests stand in for it to close the inventory while a write waits.
+ * Taken first in a transaction, before any other row. Only PostgreSQL takes these locks; SQLite
+ * writes one transaction at a time anyway. Not final: the tests stand in for it to close the
+ * inventory while a write waits.
  */
 readonly class InventoryWriteLock
 {
+    private const string TABLE = 'inventory_locks';
+
+    private const string CLOSINGS = 'closings';
+
     /**
-     * Until the surrounding transaction ends: no movement is written, no item deleted and no
-     * item added meanwhile
+     * Until the surrounding transaction ends: no movement, new item, import or deletion meanwhile
      */
     public function forClosing(): void
     {
-        InventoryItemModel::query()->orderBy('id')->lockForUpdate()->pluck('id');
-        InventoryCategoryModel::query()->orderBy('id')->lockForUpdate()->pluck('id');
+        $this->row()->lockForUpdate()->value('name');
     }
 
     /**
-     * Until the surrounding transaction ends: no closing is made meanwhile. Adding items under
-     * other categories, or under this one, still goes on at once.
+     * Until the surrounding transaction ends: no closing is made meanwhile. Other writes go on.
      */
-    public function forNewItem(string $categoryId): void
+    public function forWriting(): void
     {
-        InventoryCategoryModel::query()->whereKey($categoryId)->sharedLock()->pluck('id');
+        $this->row()->sharedLock()->value('name');
     }
 
     /**
-     * An import, which adds items under any category: every category locked for sharing, so no
-     * closing is made until it ends. Categories it creates are new rows no closing has locked.
+     * The row, created by whoever needs it first: a second one written at once waits for the
+     * first and is left out. In a savepoint, so nothing about creating it can abort the
+     * surrounding transaction (PostgreSQL)
      */
-    public function forImport(): void
+    private function row(): Builder
     {
-        InventoryCategoryModel::query()->orderBy('id')->sharedLock()->pluck('id');
+        DB::transaction(static fn (): int => DB::table(self::TABLE)->insertOrIgnore(['name' => self::CLOSINGS]));
+
+        return DB::table(self::TABLE)->where('name', self::CLOSINGS);
     }
 }

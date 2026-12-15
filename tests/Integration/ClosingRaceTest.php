@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Integration;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Inventory\Application\DTOs\CountAdjustmentDTO;
 use Modules\Inventory\Application\DTOs\RelocationDTO;
 use Modules\Inventory\Application\DTOs\RetirementDTO;
@@ -12,11 +13,11 @@ use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Domain\Enums\DateRefusal;
 use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
-use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\InventoryWriteLock;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
-use Modules\Inventory\Tests\Support\ClosedWhileWaitingItemRepository;
 use Modules\Inventory\Tests\Support\ClosedWhileWaitingWriteLock;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
 use Modules\Inventory\Tests\Support\WritesImportFiles;
@@ -46,7 +47,7 @@ final class ClosingRaceTest extends ModuleTestCase
     {
         $store = $this->aLocation('Almacén', 2);
         $item = $this->anItem(['quantity' => 4]);
-        $this->app->instance(ItemRepositoryInterface::class, new ClosedWhileWaitingItemRepository('2026-06-15'));
+        $this->app->instance(InventoryWriteLock::class, new ClosedWhileWaitingWriteLock('2026-06-15'));
         $items = app(ItemServiceInterface::class);
 
         foreach ([
@@ -82,8 +83,24 @@ final class ClosingRaceTest extends ModuleTestCase
         $this->assertSame(0, InventoryItemModel::query()->count());
     }
 
-    public function test_an_import_is_refused_when_the_inventory_was_closed_while_it_waited(): void
+    public function test_the_lock_holds_even_before_anything_is_in_the_inventory(): void
     {
+        $lock = app(InventoryWriteLock::class);
+
+        DB::transaction(static function () use ($lock): void {
+            $lock->forClosing();
+            $lock->forWriting();
+        });
+
+        // One row, whatever the inventory holds, created by whoever needs it first
+        $this->assertSame(1, DB::table('inventory_locks')->count());
+    }
+
+    public function test_the_first_import_into_an_empty_inventory_is_refused_when_it_was_closed_while_it_waited(): void
+    {
+        // Nothing yet: no category, location or item a lock could have been taken on
+        $this->assertSame(0, InventoryCategoryModel::query()->count());
+        $this->assertSame(0, InventoryLocationModel::query()->count());
         $this->app->instance(InventoryWriteLock::class, new ClosedWhileWaitingWriteLock('2026-06-15'));
 
         $result = app(ItemImportServiceInterface::class)->import($this->sheet($this->importCsv([$this->importRow()])), null);
@@ -92,5 +109,8 @@ final class ClosingRaceTest extends ModuleTestCase
         $this->assertSame(DateRefusal::Closed, $result->preview->importDateRefusal);
         $this->assertSame(0, InventoryItemModel::query()->count());
         $this->assertSame(0, InventoryMovementModel::query()->count());
+        // The categories and locations it would have created went with it
+        $this->assertSame(0, InventoryCategoryModel::query()->count());
+        $this->assertSame(0, InventoryLocationModel::query()->count());
     }
 }

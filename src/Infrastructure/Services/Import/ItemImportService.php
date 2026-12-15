@@ -68,7 +68,7 @@ final readonly class ItemImportService implements ItemImportServiceInterface
         try {
             DB::transaction(function () use ($rows, $today, $actorId): void {
                 // Checked again with no closing made meanwhile: one made since the preview refuses it
-                $this->writeLock->forImport();
+                $this->writeLock->forWriting();
                 $refusal = $this->movementDates->refusal($today);
 
                 if ($refusal instanceof DateRefusal) {
