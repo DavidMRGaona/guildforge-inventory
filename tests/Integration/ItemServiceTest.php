@@ -1,0 +1,261 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Inventory\Tests\Integration;
+
+use App\Application\Media\Services\MediaFileReleaserInterface;
+use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Illuminate\Support\Carbon;
+use InvalidArgumentException;
+use Modules\Inventory\Application\Services\ItemServiceInterface;
+use Modules\Inventory\Domain\Entities\Movement;
+use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
+use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
+use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
+use Modules\Inventory\Tests\Support\CreatesInventoryItems;
+use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
+use RuntimeException;
+use Tests\Support\Modules\ModuleTestCase;
+
+/**
+ * The service is the one way items are written: every change leaves its movement in the same
+ * transaction, and a photo the item lets go of is released through the core.
+ */
+final class ItemServiceTest extends ModuleTestCase
+{
+    use CreatesInventoryItems;
+
+    protected ?string $moduleName = 'inventory';
+
+    protected bool $autoEnableModule = true;
+
+    private RecordingMediaFileReleaser $releaser;
+
+    private InventoryCategoryModel $category;
+
+    private InventoryLocationModel $location;
+
+    private UserModel $actor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->releaser = new RecordingMediaFileReleaser;
+        $this->app->instance(MediaFileReleaserInterface::class, $this->releaser);
+        $this->travelTo('2026-06-15 10:00:00');
+
+        $this->category = $this->aCategory();
+        $this->location = $this->aLocation();
+        $this->actor = UserModel::factory()->create();
+    }
+
+    public function test_adding_an_item_records_its_acquisition_with_every_unit(): void
+    {
+        $item = $this->service()->create(
+            $this->newItem($this->category->id, $this->location->id, 6, ['acquiredOn' => '2025-11-03', 'unitValue' => '12.5']),
+            $this->actor->id,
+        );
+
+        $stored = InventoryItemModel::query()->findOrFail($item->id);
+        $this->assertSame(6, $stored->quantity);
+        $this->assertSame(6, $stored->initial_quantity);
+        $this->assertSame('12.50', $stored->unit_value);
+        $this->assertSame('2025-11-03', $stored->acquired_on?->format('Y-m-d'));
+        $this->assertSame($this->actor->id, $stored->created_by);
+
+        $movement = InventoryMovementModel::query()->where('item_id', $item->id)->sole();
+        $this->assertSame('acquired', $movement->type);
+        $this->assertSame(6, $movement->quantity_delta);
+        $this->assertSame('2025-11-03', $movement->occurred_on->format('Y-m-d'));
+        $this->assertSame($this->actor->id, $movement->actor_id);
+        $this->assertNull($movement->changes);
+    }
+
+    public function test_an_item_of_unknown_date_is_recorded_as_acquired_today_in_the_display_zone(): void
+    {
+        // 23:30 in UTC is already the next day in the display zone (Madrid in the tests)
+        $this->travelTo(Carbon::parse('2026-06-15 23:30:00', 'UTC'));
+
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id), null);
+
+        $this->assertNull(InventoryItemModel::query()->findOrFail($item->id)->acquired_on);
+        $this->assertSame('2026-06-16', InventoryMovementModel::query()->where('item_id', $item->id)->sole()->occurred_on->format('Y-m-d'));
+    }
+
+    public function test_a_movement_that_cannot_be_written_leaves_no_item(): void
+    {
+        $this->app->instance(MovementRepositoryInterface::class, new class implements MovementRepositoryInterface
+        {
+            public function record(Movement $movement): void
+            {
+                throw new RuntimeException('The history could not be written');
+            }
+        });
+
+        try {
+            $this->service()->create($this->newItem($this->category->id, $this->location->id), null);
+            $this->fail('The failure was swallowed');
+        } catch (RuntimeException) {
+        }
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+    }
+
+    public function test_a_future_acquisition_date_is_refused(): void
+    {
+        try {
+            $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['acquiredOn' => '2026-06-16']), null);
+            $this->fail('A future date was accepted');
+        } catch (AcquisitionDateRefusedException) {
+            // The only reason so far: a future day
+        }
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+    }
+
+    public function test_an_unknown_category_or_location_is_reported_not_left_to_the_database(): void
+    {
+        try {
+            $this->service()->create($this->newItem('0193b2a4-0000-7000-8000-000000000000', $this->location->id), null);
+            $this->fail('An unknown category was accepted');
+        } catch (CatalogueEntryNotFoundException) {
+        }
+
+        $this->expectException(CatalogueEntryNotFoundException::class);
+
+        $this->service()->create($this->newItem($this->category->id, '0193b2a4-0000-7000-8000-000000000000'), null);
+    }
+
+    public function test_malformed_values_are_refused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['unitValue' => '1.005']), null);
+    }
+
+    public function test_a_correction_records_each_changed_field_before_and_after(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['unitValue' => '10']), null);
+        $other = $this->aCategory('Libros y manuales', 2);
+
+        $this->service()->update($item->id, $this->details($other->id, [
+            'name' => 'Sillas de tijera',
+            'unitValue' => '10.00',
+            'acquiredOn' => '2024-02-29',
+            'condition' => 'worn',
+        ]), $this->actor->id);
+
+        $movement = InventoryMovementModel::query()->where('item_id', $item->id)->where('type', '!=', 'acquired')->sole();
+        $this->assertSame('corrected', $movement->type);
+        $this->assertSame([
+            'name' => ['from' => 'Sillas plegables', 'to' => 'Sillas de tijera'],
+            'category_id' => ['from' => $this->category->id, 'to' => $other->id],
+            'condition' => ['from' => 'good', 'to' => 'worn'],
+            'acquired_on' => ['from' => null, 'to' => '2024-02-29'],
+        ], $movement->changes);
+        $this->assertNull($movement->quantity_delta);
+        $this->assertSame('2026-06-15', $movement->occurred_on->format('Y-m-d'));
+        $this->assertSame($this->actor->id, $movement->actor_id);
+        $this->assertSame('Sillas de tijera', InventoryItemModel::query()->findOrFail($item->id)->name);
+    }
+
+    public function test_a_change_of_the_condition_alone_is_recorded_as_such(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id), null);
+
+        $this->service()->update($item->id, $this->details($this->category->id, ['condition' => 'unusable']), null);
+
+        $movement = InventoryMovementModel::query()->where('item_id', $item->id)->where('type', '!=', 'acquired')->sole();
+        $this->assertSame('condition_changed', $movement->type);
+        $this->assertSame(['condition' => ['from' => 'good', 'to' => 'unusable']], $movement->changes);
+    }
+
+    public function test_saving_without_changes_records_nothing(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['description' => 'Diez sillas']), null);
+
+        // The same values, written differently
+        $this->service()->update($item->id, $this->details($this->category->id, ['description' => ' Diez sillas ', 'notes' => '  ']), null);
+
+        $this->assertSame(1, InventoryMovementModel::query()->where('item_id', $item->id)->count());
+    }
+
+    public function test_a_correction_never_touches_the_location_or_the_quantities(): void
+    {
+        $item = $this->anItem(['quantity' => 3, 'initial_quantity' => 5]);
+
+        $this->service()->update($item->id, $this->details($this->category->id, ['name' => 'Sillas viejas']), null);
+
+        $item->refresh();
+        $this->assertSame(3, $item->quantity);
+        $this->assertSame(5, $item->initial_quantity);
+        $this->assertSame($this->location->id, $item->location_id);
+    }
+
+    public function test_a_date_stored_before_is_kept_while_other_fields_change(): void
+    {
+        // A date a rule would refuse now (a later rule, or a day stored by other means) never blocks the rest
+        $item = $this->anItem(['acquired_on' => '2026-06-20']);
+
+        $this->service()->update($item->id, $this->details($this->category->id, ['name' => 'Otro nombre', 'acquiredOn' => '2026-06-20']), null);
+
+        $this->assertSame('Otro nombre', $item->refresh()->name);
+
+        $this->expectException(AcquisitionDateRefusedException::class);
+
+        $this->service()->update($item->id, $this->details($this->category->id, ['acquiredOn' => '2026-06-21']), null);
+    }
+
+    public function test_a_replaced_photo_is_released_and_a_new_one_is_not(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+
+        $this->service()->update($item->id, $this->details($this->category->id, ['imagePublicId' => 'inventory/items/2026/06/b.jpg']), null);
+
+        $this->assertSame(['inventory/items/2026/06/a.jpg'], $this->releaser->released);
+        $this->assertSame([
+            'image_public_id' => ['from' => 'inventory/items/2026/06/a.jpg', 'to' => 'inventory/items/2026/06/b.jpg'],
+        ], InventoryMovementModel::query()->where('type', 'corrected')->sole()->changes);
+    }
+
+    public function test_a_removed_photo_is_released(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+
+        $this->service()->update($item->id, $this->details($this->category->id), null);
+
+        $this->assertSame(['inventory/items/2026/06/a.jpg'], $this->releaser->released);
+        $this->assertNull(InventoryItemModel::query()->findOrFail($item->id)->image_public_id);
+    }
+
+    public function test_deleting_an_item_takes_its_movements_and_releases_its_photo(): void
+    {
+        $item = $this->service()->create($this->newItem($this->category->id, $this->location->id, overrides: ['imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+        $this->service()->update($item->id, $this->details($this->category->id, ['name' => 'Otro', 'imagePublicId' => 'inventory/items/2026/06/a.jpg']), null);
+
+        $this->service()->delete($item->id);
+
+        $this->assertSame(0, InventoryItemModel::query()->count());
+        $this->assertSame(0, InventoryMovementModel::query()->count());
+        $this->assertSame(['inventory/items/2026/06/a.jpg'], $this->releaser->released);
+    }
+
+    public function test_an_unknown_item_is_reported(): void
+    {
+        $this->expectException(ItemNotFoundException::class);
+
+        $this->service()->delete('0193b2a4-0000-7000-8000-000000000000');
+    }
+
+    private function service(): ItemServiceInterface
+    {
+        return $this->app->make(ItemServiceInterface::class);
+    }
+}

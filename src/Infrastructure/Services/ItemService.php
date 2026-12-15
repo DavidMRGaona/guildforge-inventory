@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Inventory\Infrastructure\Services;
+
+use App\Application\Media\Services\MediaFileReleaserInterface;
+use App\Application\Services\TimezoneServiceInterface;
+use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use Modules\Inventory\Application\DTOs\ItemDetailsDTO;
+use Modules\Inventory\Application\DTOs\NewItemDTO;
+use Modules\Inventory\Application\Services\AcquisitionDateRule;
+use Modules\Inventory\Application\Services\ItemServiceInterface;
+use Modules\Inventory\Domain\Entities\Category;
+use Modules\Inventory\Domain\Entities\InventoryItem;
+use Modules\Inventory\Domain\Entities\Location;
+use Modules\Inventory\Domain\Entities\Movement;
+use Modules\Inventory\Domain\Enums\AcquisitionDateRefusal;
+use Modules\Inventory\Domain\Enums\AcquisitionType;
+use Modules\Inventory\Domain\Enums\ItemCondition;
+use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
+use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
+use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
+use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use Modules\Inventory\Domain\ValueObjects\ItemDetails;
+use Modules\Inventory\Domain\ValueObjects\Money;
+
+final readonly class ItemService implements ItemServiceInterface
+{
+    public function __construct(
+        private ItemRepositoryInterface $items,
+        private MovementRepositoryInterface $movements,
+        private CategoryRepositoryInterface $categories,
+        private LocationRepositoryInterface $locations,
+        private AcquisitionDateRule $acquisitionDates,
+        private TimezoneServiceInterface $timezones,
+        private MediaFileReleaserInterface $releaser,
+    ) {}
+
+    public function create(NewItemDTO $data, ?string $actorId): InventoryItem
+    {
+        $details = $this->details($data->details);
+        $this->assertAcquisitionDateAllowed($details->acquiredOn);
+
+        if (! $this->locations->find($data->locationId) instanceof Location) {
+            throw CatalogueEntryNotFoundException::withId($data->locationId);
+        }
+
+        $item = InventoryItem::acquire(Str::uuid7()->toString(), $details, $data->locationId, $data->initialQuantity, $actorId);
+
+        DB::transaction(function () use ($item, $actorId): void {
+            $this->items->save($item);
+            $this->movements->record(Movement::acquired(
+                Str::uuid7()->toString(),
+                $item->id,
+                $item->initialQuantity,
+                $item->details->acquiredOn ?? $this->timezones->today(),
+                $actorId,
+            ));
+        });
+
+        return $item;
+    }
+
+    public function update(string $id, ItemDetailsDTO $data, ?string $actorId): InventoryItem
+    {
+        $details = $this->details($data);
+
+        return DB::transaction(function () use ($id, $details, $actorId): InventoryItem {
+            $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            $previousImage = $item->details->imagePublicId;
+
+            // Only a new date is checked: a date stored before a rule existed never blocks the rest
+            if ($details->acquiredOn?->format('Y-m-d') !== $item->details->acquiredOn?->format('Y-m-d')) {
+                $this->assertAcquisitionDateAllowed($details->acquiredOn);
+            }
+
+            $changes = $item->revise($details);
+
+            if ($changes === []) {
+                return $item;
+            }
+
+            $this->items->save($item);
+            $this->movements->record(Movement::revision(
+                Str::uuid7()->toString(),
+                $item->id,
+                $changes,
+                $this->timezones->today(),
+                $actorId,
+            ));
+
+            if ($previousImage !== null && $previousImage !== $item->details->imagePublicId) {
+                // Queued after the commit, and only deleted if nobody else uses it
+                $this->releaser->release($previousImage);
+            }
+
+            return $item;
+        });
+    }
+
+    public function delete(string $id): void
+    {
+        DB::transaction(function () use ($id): void {
+            $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            $this->items->delete($id);
+
+            if ($item->details->imagePublicId !== null) {
+                $this->releaser->release($item->details->imagePublicId);
+            }
+        });
+    }
+
+    /**
+     * @throws CatalogueEntryNotFoundException
+     * @throws InvalidArgumentException
+     */
+    private function details(ItemDetailsDTO $data): ItemDetails
+    {
+        if (! $this->categories->find($data->categoryId) instanceof Category) {
+            throw CatalogueEntryNotFoundException::withId($data->categoryId);
+        }
+
+        return new ItemDetails(
+            name: $data->name,
+            description: $data->description,
+            categoryId: $data->categoryId,
+            condition: ItemCondition::tryFrom($data->condition) ?? throw new InvalidArgumentException('Unknown item condition'),
+            acquisitionType: AcquisitionType::tryFrom($data->acquisitionType) ?? throw new InvalidArgumentException('Unknown acquisition type'),
+            acquiredOn: $this->date($data->acquiredOn),
+            unitValue: $this->money($data->unitValue),
+            voucherReference: $data->voucherReference,
+            bookValue: $this->money($data->bookValue),
+            encumbrances: $data->encumbrances,
+            notes: $data->notes,
+            imagePublicId: $data->imagePublicId,
+        );
+    }
+
+    /**
+     * @throws AcquisitionDateRefusedException
+     */
+    private function assertAcquisitionDateAllowed(?DateTimeImmutable $acquiredOn): void
+    {
+        $refusal = $this->acquisitionDates->refusal($acquiredOn);
+
+        if ($refusal instanceof AcquisitionDateRefusal) {
+            throw AcquisitionDateRefusedException::because($refusal);
+        }
+    }
+
+    private function date(?string $day): ?DateTimeImmutable
+    {
+        if ($day === null || trim($day) === '') {
+            return null;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', trim($day));
+
+        if (! $date instanceof DateTimeImmutable || $date->format('Y-m-d') !== trim($day)) {
+            throw new InvalidArgumentException('A date is written as Y-m-d');
+        }
+
+        return $date;
+    }
+
+    private function money(?string $amount): ?Money
+    {
+        return $amount === null || trim($amount) === '' ? null : Money::fromDecimal($amount);
+    }
+}

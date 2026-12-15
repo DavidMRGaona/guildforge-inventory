@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Inventory\Filament\Support;
+
+use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
+use Modules\Inventory\Domain\Enums\AcquisitionType;
+use Modules\Inventory\Domain\Enums\ItemCondition;
+use Modules\Inventory\Domain\ValueObjects\Money;
+
+/**
+ * How items read in the panel: the names of their choices, amounts in euros and the totals
+ * shown above the list
+ */
+final class ItemTexts
+{
+    /**
+     * @return array<string, string>
+     */
+    public static function conditions(): array
+    {
+        $options = [];
+
+        foreach (ItemCondition::cases() as $condition) {
+            $options[$condition->value] = self::text('conditions.'.$condition->value);
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function acquisitionTypes(): array
+    {
+        $options = [];
+
+        foreach (AcquisitionType::cases() as $type) {
+            $options[$type->value] = self::text('acquisition_types.'.$type->value);
+        }
+
+        return $options;
+    }
+
+    public static function condition(mixed $value): string
+    {
+        return is_string($value) ? (self::conditions()[$value] ?? $value) : '';
+    }
+
+    public static function acquisitionType(mixed $value): string
+    {
+        return is_string($value) ? (self::acquisitionTypes()[$value] ?? $value) : '';
+    }
+
+    /**
+     * «1.234,50 €»
+     */
+    public static function money(Money $amount): string
+    {
+        return self::text('money', [
+            'amount' => $amount->format(self::text('money_decimal'), self::text('money_thousands')),
+        ]);
+    }
+
+    /**
+     * An amount as stored ("1234.50"), or «Sin valorar» when there is none
+     */
+    public static function storedMoney(mixed $stored): string
+    {
+        return is_string($stored) && $stored !== '' ? self::money(Money::fromDecimal($stored)) : self::text('unvalued');
+    }
+
+    /**
+     * «12 bienes · 34 unidades · Valor: 1.234,50 € · 3 sin valorar». The value sums only the valued
+     * items and is left out when there is none; unvalued items are told apart, never counted as 0 €
+     */
+    public static function totals(InventoryTotalsDTO $totals): string
+    {
+        $parts = [
+            trans_choice('inventory::messages.items.totals.items', $totals->items, ['count' => $totals->items]),
+            trans_choice('inventory::messages.items.totals.units', $totals->units, ['count' => $totals->units]),
+        ];
+
+        if ($totals->valued() > 0) {
+            $parts[] = self::text('totals.value', ['value' => self::money($totals->value)]);
+        }
+
+        if ($totals->unvalued > 0) {
+            $parts[] = trans_choice('inventory::messages.items.totals.unvalued', $totals->unvalued, ['count' => $totals->unvalued]);
+        }
+
+        return implode(' · ', $parts);
+    }
+
+    /**
+     * @param  array<string, string|int>  $replace
+     */
+    private static function text(string $key, array $replace = []): string
+    {
+        return (string) __('inventory::messages.items.'.$key, $replace);
+    }
+}

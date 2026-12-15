@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
+
+use Closure;
+use Filament\Notifications\Notification;
+use Filament\Support\Exceptions\Halt;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
+use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
+use Modules\Inventory\Filament\Resources\InventoryItemResource;
+
+/**
+ * What the create and edit pages share: the service's refusals shown on the form, never as an
+ * error page. The fields' rules refuse the same first; these catch what slips past them (a
+ * category deleted meanwhile, a day that turned while the form was open).
+ */
+trait SavesThroughItemService
+{
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $save
+     * @return T
+     */
+    private function saveThroughService(Closure $save): mixed
+    {
+        try {
+            return $save();
+        } catch (AcquisitionDateRefusedException $refused) {
+            throw ValidationException::withMessages([
+                'data.acquired_on' => InventoryItemResource::text('validation.acquired_on.'.$refused->reason->value),
+            ]);
+        } catch (CatalogueEntryNotFoundException|InvalidArgumentException) {
+            Notification::make()
+                ->danger()
+                ->title(InventoryItemResource::text('validation.not_saved'))
+                ->send();
+
+            throw new Halt;
+        }
+    }
+}
