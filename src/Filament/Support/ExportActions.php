@@ -19,6 +19,7 @@ use Modules\Inventory\Infrastructure\Export\InventoryExportTables;
 use Modules\Inventory\Infrastructure\Export\XlsxInventoryExport;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
+use OpenSpout\Common\Exception\OpenSpoutException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -140,7 +141,7 @@ final class ExportActions
             [$bytes, $extension, $type] = $name === self::CSV
                 ? [app(CsvInventoryExport::class)->bytes($table), 'csv', self::CSV_TYPE]
                 : [app(XlsxInventoryExport::class)->bytes($table), 'xlsx', self::XLSX_TYPE];
-        } catch (RuntimeException) {
+        } catch (RuntimeException|OpenSpoutException) {
             Notification::make()->danger()->title(self::text('failed'))->send();
 
             return null;

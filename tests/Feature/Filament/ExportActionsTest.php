@@ -20,6 +20,7 @@ use Modules\Inventory\Filament\Resources\InventoryClosingResource\Pages\ViewInve
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\ListInventoryItems;
 use Modules\Inventory\Filament\Support\ExportActions;
+use Modules\Inventory\Infrastructure\Export\XlsxInventoryExport;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -110,6 +111,24 @@ final class ExportActionsTest extends ModuleTestCase
         Livewire::test(ListInventoryItems::class)
             ->callAction(ExportActions::XLSX)
             ->assertFileDownloaded('inventario-2026-06-15.xlsx');
+    }
+
+    public function test_a_file_that_cannot_be_written_shows_a_notice_and_downloads_nothing(): void
+    {
+        $this->anItem();
+        $closing = $this->closingWithCopy();
+        // openspout cannot write its parts in a folder that does not exist
+        $this->app->instance(XlsxInventoryExport::class, new XlsxInventoryExport(sys_get_temp_dir().'/inventory-export-missing-'.uniqid()));
+
+        $list = Livewire::test(ListInventoryItems::class)
+            ->callAction(ExportActions::XLSX)
+            ->assertNotified('No se ha podido generar el archivo: inténtalo de nuevo.');
+        $this->assertNull($this->download($list));
+
+        $page = Livewire::test(ViewInventoryClosing::class, ['record' => $closing->getKey()])
+            ->callAction(ExportActions::XLSX)
+            ->assertNotified('No se ha podido generar el archivo: inténtalo de nuevo.');
+        $this->assertNull($this->download($page));
     }
 
     public function test_a_closing_exports_its_copy_from_its_page(): void

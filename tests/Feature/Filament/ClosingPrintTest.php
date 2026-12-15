@@ -179,14 +179,29 @@ final class ClosingPrintTest extends ModuleTestCase
             ->assertNotFound();
     }
 
-    public function test_it_reads_while_an_administrator_only_looks(): void
+    public function test_an_address_that_is_no_closing_id_is_not_found_rather_than_an_error(): void
+    {
+        $this->get(InventoryClosingResource::getUrl('view', ['record' => 'no-es-un-id']).'/imprimir')
+            ->assertNotFound();
+    }
+
+    public function test_it_reads_while_an_administrator_only_looks_and_says_so_on_screen_only(): void
     {
         $closing = $this->aClosing();
         app(ImpersonationContext::class)->activate(UserModel::factory()->admin()->create(), $this->viewer, ImpersonationMode::ReadOnly, 'log-id');
 
         Livewire::test(PrintInventoryClosing::class, ['record' => $closing->getKey()])
             ->assertOk()
-            ->assertSee('Ejercicio 2025');
+            ->assertSee('Ejercicio 2025')
+            ->assertSee('Estás impersonando a Bea (Solo mirar)')
+            ->assertSeeHtml('class="impersonation"');
+    }
+
+    public function test_without_an_impersonation_there_is_no_notice(): void
+    {
+        $this->printPage($this->aClosing())
+            ->assertOk()
+            ->assertDontSee('Estás impersonando');
     }
 
     /**

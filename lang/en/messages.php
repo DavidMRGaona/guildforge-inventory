@@ -349,6 +349,11 @@ return [
             'president' => 'Approved by the president',
             'signature' => 'Name, signature and date',
             'thousands' => ',',
+            'impersonating' => 'You are impersonating :name (:mode): this sheet shows what that account sees. This notice is not printed.',
+            'impersonation_modes' => [
+                'read_only' => 'Only look',
+                'simulate' => 'Run and undo',
+            ],
         ],
     ],
 

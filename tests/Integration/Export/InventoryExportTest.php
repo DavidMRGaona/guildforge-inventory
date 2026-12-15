@@ -25,6 +25,7 @@ use OpenSpout\Common\Entity\Cell\NumericCell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Reader\XLSX\Options;
 use OpenSpout\Reader\XLSX\Reader;
+use RuntimeException;
 use Tests\Support\Modules\ModuleTestCase;
 use ZipArchive;
 
@@ -138,8 +139,9 @@ final class InventoryExportTest extends ModuleTestCase
 
     public function test_an_item_worth_more_than_an_integer_holds_never_breaks_the_export(): void
     {
-        // Out of range only with absurd data, but never a float nor an error
-        $this->anItem(['quantity' => 4_294_967_295, 'unit_value' => '9999999999.99']);
+        // Out of range only with absurd data, but never a float nor an error: the most units an
+        // integer column holds in PostgreSQL times the largest unit value
+        $this->anItem(['quantity' => 2_147_483_647, 'unit_value' => '9999999999.99']);
 
         $row = $this->rows($this->currentTable())[0];
 
@@ -250,6 +252,16 @@ final class InventoryExportTest extends ModuleTestCase
                 $this->assertNotInstanceOf(FormulaCell::class, $cell);
             }
         }
+    }
+
+    public function test_a_spreadsheet_that_cannot_be_written_fails_as_a_runtime_error(): void
+    {
+        $this->anItem();
+        $folder = sys_get_temp_dir().'/inventory-export-missing-'.uniqid();
+
+        $this->expectException(RuntimeException::class);
+
+        (new XlsxInventoryExport($folder))->bytes($this->currentTable());
     }
 
     public function test_the_csv_is_for_spreadsheets_in_spanish(): void

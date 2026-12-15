@@ -3,6 +3,10 @@
     $text = static fn (string $key, array $replace = []): string => (string) __('inventory::messages.closings.'.$key, $replace);
 @endphp
 <div>
+    @if ($impersonation !== null)
+        <p class="impersonation" role="status">{{ $impersonation }}</p>
+    @endif
+
     <div class="toolbar">
         <p>{{ $text('print.hint') }}</p>
         <nav aria-label="{{ $text('print.actions') }}">

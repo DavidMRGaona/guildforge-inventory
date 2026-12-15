@@ -48,8 +48,8 @@ final class CentsSumTest extends TestCase
 
     public function test_a_product_past_the_largest_integer_is_out_of_range(): void
     {
-        // The most an item may hold: a decimal(12,2) unit value times an unsigned integer of units
-        $this->assertFalse(CentsSum::product(999_999_999_999, 4_294_967_295)->isKnown());
+        // The most an item may hold: a decimal(12,2) unit value times an integer column of units
+        $this->assertFalse(CentsSum::product(999_999_999_999, 2_147_483_647)->isKnown());
         $this->assertFalse(CentsSum::product(intdiv(PHP_INT_MAX, 2) + 1, 2)->isKnown());
     }
 

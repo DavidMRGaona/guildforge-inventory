@@ -349,6 +349,11 @@ return [
             'president' => 'Vº Bº de la presidencia',
             'signature' => 'Nombre, firma y fecha',
             'thousands' => '.',
+            'impersonating' => 'Estás impersonando a :name (:mode): esta hoja muestra lo que ve esa cuenta. El aviso no sale al imprimir.',
+            'impersonation_modes' => [
+                'read_only' => 'Solo mirar',
+                'simulate' => 'Ejecutar y deshacer',
+            ],
         ],
     ],
 

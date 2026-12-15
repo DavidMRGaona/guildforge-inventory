@@ -23,6 +23,14 @@
             line-height: 1.45;
         }
 
+        .impersonation {
+            margin: 0;
+            padding: 10px 16px;
+            background: #b45309;
+            color: #ffffff;
+            font-weight: 600;
+        }
+
         .toolbar {
             display: flex;
             flex-wrap: wrap;
@@ -115,7 +123,7 @@
 
         @media print {
             body { background: #ffffff; font-size: 11pt; }
-            .toolbar { display: none; }
+            .toolbar, .impersonation { display: none; }
             .stage { padding: 0; overflow: visible; }
             .sheet { max-width: none; padding: 0; box-shadow: none; }
         }
