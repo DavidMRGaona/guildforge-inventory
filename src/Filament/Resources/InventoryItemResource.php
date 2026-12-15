@@ -33,6 +33,7 @@ use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Modules\Inventory\Application\Services\AcquisitionDateRule;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
+use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
@@ -62,7 +63,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Queries\InventoryTotal
 final class InventoryItemResource extends BaseResource
 {
     /** Units one item may be added with: more is surely a typo */
-    public const int MAX_UNITS = 100_000;
+    public const int MAX_UNITS = InventoryItem::MAX_UNITS;
 
     /** Photos accepted, by the type detected on the server, with the extension they are stored under */
     private const array PHOTO_TYPES = [

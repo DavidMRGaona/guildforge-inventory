@@ -55,6 +55,18 @@ final readonly class Movement
     }
 
     /**
+     * The item was added by an import with these units, dated the day it was registered
+     */
+    public static function imported(string $id, string $itemId, int $units, DateTimeImmutable $occurredOn, ?string $actorId): self
+    {
+        if ($units < 1) {
+            throw new InvalidArgumentException('An import adds at least one unit');
+        }
+
+        return new self($id, $itemId, MovementType::Imported, $occurredOn->setTime(0, 0), $actorId, quantityDelta: $units);
+    }
+
+    /**
      * Fields of the item were corrected. When the condition is all that changed it is a
      * condition change; any other field, the condition included or not, makes it a correction.
      *
