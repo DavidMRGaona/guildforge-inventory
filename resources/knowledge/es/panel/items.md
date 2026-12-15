@@ -50,7 +50,7 @@ El bien queda con todas sus unidades en vigor y su historial empieza con un movi
 
 Para la **Foto** puedes subir una imagen JPEG, PNG o WebP, o hacerla con la cámara del móvil. El navegador la reduce solo antes de subirla (2000 píxeles por el lado mayor, sin recortarla), así que una foto del móvil no suele pasar de los 5 MB que admite el campo. La foto se sube en cada ficha, o se copia de otra con el mismo código de barras; no se elige de la biblioteca de medios, y las fotos del inventario tampoco aparecen allí.
 
-Una foto que deja de usarse se borra para que no ocupe espacio: la que sustituyes por otra, la que quitas de la ficha y la de un bien que se borra. Si dos fichas comparten la foto, se borra cuando la deja la última.
+Una foto que deja de usarse se borra para que no ocupe espacio: la que sustituyes por otra, la que quitas de la ficha y la de un bien que se borra. Si dos fichas comparten la foto, se borra cuando la deja la última, y nunca mientras otra parte del sitio la use.
 
 ## Corregir los datos de un bien
 

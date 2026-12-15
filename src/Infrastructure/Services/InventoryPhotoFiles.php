@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Modules\Inventory\Infrastructure\Services;
 
 use App\Application\Impersonation\Services\ImpersonationContextInterface;
+use App\Application\Media\Services\MediaFileIdResolverInterface;
+use App\Application\Media\Services\MediaSourceRegistryInterface;
+use App\Domain\Media\ValueObjects\MediaFileId;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -15,9 +18,12 @@ use Throwable;
  * Deletes the photos the items let go of (inventory#24). Their folder is hidden from the media
  * library, so the core never deletes them: the module does, as the core does with the avatars it
  * replaces. A photo is deleted once the transaction around the call commits (at once outside one),
- * and only when it lies under the module's folder and no item uses it by then, so a photo copied
- * by «Código de barras» goes with the last item that lets go of it. A rolled back change deletes
- * nothing, an impersonation deletes nothing, and a failure is logged and never reaches the save.
+ * and only when it lies under the module's folder and nothing uses it by then: no item, so a photo
+ * copied by «Código de barras» goes with the last item that lets go of it, and no media source of
+ * the site, since the folder was offered for reuse before inventory#24 and another record may have
+ * chosen one of its photos. Like the core's own deletion it fails closed: a source that cannot be
+ * built or cannot answer keeps the photo. A rolled back change deletes nothing, an impersonation
+ * deletes nothing, and a failure is logged and never reaches the save.
  */
 final readonly class InventoryPhotoFiles
 {
@@ -31,6 +37,8 @@ final readonly class InventoryPhotoFiles
         private ItemRepositoryInterface $items,
         private ImpersonationContextInterface $impersonation,
         private FilesystemFactory $filesystems,
+        private MediaSourceRegistryInterface $mediaSources,
+        private MediaFileIdResolverInterface $fileIds,
     ) {}
 
     public function deleteWhenUnused(string $storedPath): void
@@ -64,12 +72,34 @@ final readonly class InventoryPhotoFiles
                 return;
             }
 
+            if (! $this->noMediaSourceUses($storedPath)) {
+                return;
+            }
+
             if (! $this->filesystems->disk(self::DISK)->delete($storedPath)) {
                 $this->warn($storedPath, null);
             }
         } catch (Throwable $e) {
             $this->warn($storedPath, $e);
         }
+    }
+
+    /**
+     * Whether every media source of the site, the module's own included, says it does not use the
+     * file. A source that cannot be built cannot say so; one that throws lets the throw through,
+     * so the photo is kept and the failure logged
+     */
+    private function noMediaSourceUses(string $storedPath): bool
+    {
+        $id = $this->fileIds->fromStoredPath($storedPath);
+
+        if (! $id instanceof MediaFileId || $this->mediaSources->unresolved() !== []) {
+            $this->warn($storedPath, null);
+
+            return false;
+        }
+
+        return array_all($this->mediaSources->sources(), fn ($source) => ! $source->usesFile($id));
     }
 
     private function warn(string $storedPath, ?Throwable $e): void

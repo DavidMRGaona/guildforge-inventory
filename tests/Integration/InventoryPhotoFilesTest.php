@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Modules\Inventory\Tests\Integration;
 
 use App\Application\Impersonation\Services\ImpersonationContextInterface;
+use App\Application\Media\Contracts\MediaUsageSourceInterface;
+use App\Application\Media\Services\MediaSourceRegistryInterface;
 use App\Domain\Impersonation\Enums\ImpersonationMode;
+use App\Infrastructure\Persistence\Eloquent\Models\EventModel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +25,8 @@ use Tests\Support\Modules\ModuleTestCase;
 /**
  * The module deletes the photos its items let go of (inventory#24): its folder is hidden from the
  * media library, so the core never does. Only after the commit, only under the module's folder,
- * only once no item uses the file, never while impersonating, and never at the cost of the save.
+ * only once no item and no other media source uses the file (the folder was offered for reuse
+ * before), never while impersonating, and never at the cost of the save.
  */
 final class InventoryPhotoFilesTest extends ModuleTestCase
 {
@@ -54,6 +58,50 @@ final class InventoryPhotoFilesTest extends ModuleTestCase
     {
         Storage::disk('images')->put(self::PHOTO, 'jpeg');
         $this->anItem(['image_public_id' => self::PHOTO]);
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertExists(self::PHOTO);
+    }
+
+    public function test_a_photo_another_media_source_uses_is_kept(): void
+    {
+        // Chosen for an event from the media library while the inventory folder was offered there
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        EventModel::factory()->create(['image_public_id' => self::PHOTO]);
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertExists(self::PHOTO);
+    }
+
+    public function test_a_media_source_that_cannot_answer_keeps_the_photo(): void
+    {
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        $source = Mockery::mock(MediaUsageSourceInterface::class);
+        $source->shouldReceive('usesFile')->andThrow(new RuntimeException('The table is gone'));
+        $registry = Mockery::mock(MediaSourceRegistryInterface::class);
+        $registry->shouldReceive('unresolved')->andReturn([]);
+        $registry->shouldReceive('sources')->andReturn([$source]);
+        $this->app->instance(MediaSourceRegistryInterface::class, $registry);
+        $log = Log::spy();
+
+        $this->photos()->deleteWhenUnused(self::PHOTO);
+
+        Storage::disk('images')->assertExists(self::PHOTO);
+        $log->shouldHaveReceived('warning')->once()->withArgs(
+            static fn (string $message, array $context): bool => $context === ['path' => self::PHOTO, 'exception' => RuntimeException::class],
+        );
+    }
+
+    public function test_a_media_source_that_cannot_be_built_keeps_the_photo(): void
+    {
+        Storage::disk('images')->put(self::PHOTO, 'jpeg');
+        $registry = Mockery::mock(MediaSourceRegistryInterface::class);
+        // It cannot be asked whether it uses the file
+        $registry->shouldReceive('unresolved')->andReturn([self::class]);
+        $registry->shouldReceive('sources')->andReturn([]);
+        $this->app->instance(MediaSourceRegistryInterface::class, $registry);
 
         $this->photos()->deleteWhenUnused(self::PHOTO);
 
