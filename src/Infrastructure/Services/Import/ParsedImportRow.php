@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Modules\Inventory\Application\DTOs\Import\ItemImportProblemDTO;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\ItemCondition;
+use Modules\Inventory\Domain\ValueObjects\Barcode;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
 use Modules\Inventory\Domain\ValueObjects\Money;
 
@@ -36,6 +37,7 @@ final readonly class ParsedImportRow
         public ?Money $bookValue,
         public ?string $encumbrances,
         public ?string $notes,
+        public ?Barcode $barcode = null,
     ) {}
 
     public function isValid(): bool

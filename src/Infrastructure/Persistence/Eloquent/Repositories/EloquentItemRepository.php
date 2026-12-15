@@ -13,6 +13,7 @@ use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
+use Modules\Inventory\Domain\ValueObjects\Barcode;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -29,6 +30,18 @@ final readonly class EloquentItemRepository implements ItemRepositoryInterface
     public function findForUpdate(string $id): ?InventoryItem
     {
         $model = InventoryItemModel::query()->lockForUpdate()->find($id);
+
+        return $model instanceof InventoryItemModel ? $this->toEntity($model) : null;
+    }
+
+    public function findLatestWithBarcode(string $barcode, ?string $exceptId = null): ?InventoryItem
+    {
+        $model = InventoryItemModel::query()
+            ->where('barcode', $barcode)
+            ->when($exceptId !== null, static fn ($query) => $query->whereKeyNot($exceptId))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
 
         return $model instanceof InventoryItemModel ? $this->toEntity($model) : null;
     }
@@ -106,6 +119,8 @@ final readonly class EloquentItemRepository implements ItemRepositoryInterface
             encumbrances: $model->encumbrances,
             notes: $model->notes,
             imagePublicId: $model->image_public_id,
+            // Stored normalised; a value written by other means is read as none rather than failing
+            barcode: $model->barcode === null ? null : Barcode::tryFrom($model->barcode),
         );
 
         return InventoryItem::restore(

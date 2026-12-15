@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $name
  * @property string|null $description
+ * @property string|null $barcode
  * @property string $category_id
  * @property string $location_id
  * @property int $quantity
@@ -55,6 +56,7 @@ final class InventoryItemModel extends Model
     protected $fillable = [
         'name',
         'description',
+        'barcode',
         'category_id',
         'location_id',
         'quantity',

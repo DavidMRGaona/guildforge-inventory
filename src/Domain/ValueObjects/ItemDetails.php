@@ -12,7 +12,8 @@ use Modules\Inventory\Domain\Enums\ItemCondition;
 /**
  * What describes an item and may be corrected later: everything but its location and its
  * quantities, which only movements change. Texts are stored without surrounding spaces and a
- * blank optional text is none. A missing acquisition date or unit value means unknown, never 0.
+ * blank optional text is none. A missing acquisition date or unit value means unknown, never 0,
+ * and an item without a barcode simply has none.
  */
 final readonly class ItemDetails
 {
@@ -56,6 +57,7 @@ final readonly class ItemDetails
         ?string $encumbrances,
         ?string $notes,
         ?string $imagePublicId,
+        public ?Barcode $barcode = null,
     ) {
         $name = CatalogueName::normalise($name);
 
@@ -94,6 +96,7 @@ final readonly class ItemDetails
             'encumbrances' => $this->encumbrances,
             'notes' => $this->notes,
             'image_public_id' => $this->imagePublicId,
+            'barcode' => $this->barcode?->value,
         ];
     }
 

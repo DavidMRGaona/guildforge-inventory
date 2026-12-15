@@ -64,6 +64,7 @@ trait CreatesInventoryItems
             encumbrances: $overrides['encumbrances'] ?? null,
             notes: $overrides['notes'] ?? null,
             imagePublicId: $overrides['imagePublicId'] ?? null,
+            barcode: $overrides['barcode'] ?? null,
         );
     }
 

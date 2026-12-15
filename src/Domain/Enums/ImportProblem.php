@@ -39,4 +39,7 @@ enum ImportProblem: string
 
     /** A unit value that, times the quantity, is more than an amount holds */
     case AmountTooHigh = 'amount_too_high';
+
+    /** Not an EAN-13, EAN-8, UPC-A or ISBN, or a wrong check digit */
+    case NotABarcode = 'not_a_barcode';
 }
