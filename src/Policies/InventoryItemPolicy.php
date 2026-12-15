@@ -11,7 +11,8 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemMo
 
 /**
  * Items are seen with `inventory.view_any` and written with `inventory.manage`, which also sees
- * them. `inventory.close` gives nothing here. One at a time: there is no bulk deletion.
+ * them. `inventory.close` gives nothing here. One at a time: there is no bulk deletion. Exported
+ * only with `inventory.view_any`.
  */
 final class InventoryItemPolicy
 {
@@ -25,6 +26,14 @@ final class InventoryItemPolicy
     public function view(UserModel $user, InventoryItemModel $item): bool
     {
         return $this->viewAny($user);
+    }
+
+    /**
+     * «Exportar» the inventory: only with `inventory.view_any`, never with `inventory.manage` alone
+     */
+    public function export(UserModel $user): bool
+    {
+        return $this->authorize($user, InventoryPermissions::VIEW_ANY);
     }
 
     public function create(UserModel $user): bool

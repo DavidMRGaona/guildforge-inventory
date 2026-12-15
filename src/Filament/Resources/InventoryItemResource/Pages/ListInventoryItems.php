@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Validation\ValidationException;
 use Modules\Inventory\Filament\Actions\ImportItemsAction;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
+use Modules\Inventory\Filament\Support\ExportActions;
 
 final class ListInventoryItems extends ListRecords
 {
@@ -42,10 +44,10 @@ final class ListInventoryItems extends ListRecords
     }
 
     /**
-     * @return array<Action>
+     * @return array<Action|ActionGroup>
      */
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make(), ImportItemsAction::make()];
+        return [CreateAction::make(), ImportItemsAction::make(), ExportActions::inventory()];
     }
 }

@@ -17,9 +17,11 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Filament\Resources\InventoryClosingResource\Pages\ListInventoryClosings;
+use Modules\Inventory\Filament\Resources\InventoryClosingResource\Pages\PrintInventoryClosing;
 use Modules\Inventory\Filament\Resources\InventoryClosingResource\Pages\ViewInventoryClosing;
 use Modules\Inventory\Filament\Support\ClosingActions;
 use Modules\Inventory\Filament\Support\ClosingTexts;
+use Modules\Inventory\Filament\Support\ExportActions;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 
 /**
@@ -27,6 +29,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosin
  * general assembly approves it. Seen with `inventory.view_any`; closed, reopened and approved
  * with `inventory.close` (InventoryClosingPolicy, ClosingActions), always through
  * ClosingServiceInterface. There is no form: a closing is only read, and an approved one is final.
+ * Printed and exported with `inventory.view_any` only (ExportActions, PrintInventoryClosing).
  */
 final class InventoryClosingResource extends BaseResource
 {
@@ -187,6 +190,8 @@ final class InventoryClosingResource extends BaseResource
                 ActionGroup::make([
                     RowDetailsAction::make(),
                     ViewAction::make(),
+                    ExportActions::print(),
+                    ...ExportActions::closing(),
                     ClosingActions::reopen(),
                     ClosingActions::approve(),
                 ]),
@@ -199,6 +204,7 @@ final class InventoryClosingResource extends BaseResource
         return [
             'index' => ListInventoryClosings::route('/'),
             'view' => ViewInventoryClosing::route('/{record}'),
+            'print' => PrintInventoryClosing::route('/{record}/imprimir'),
         ];
     }
 

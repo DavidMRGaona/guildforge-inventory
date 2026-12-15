@@ -14,6 +14,7 @@ use Livewire\Livewire;
 use Modules\Inventory\Filament\Resources\InventoryClosingResource;
 use Modules\Inventory\Filament\Resources\InventoryClosingResource\Pages\ListInventoryClosings;
 use Modules\Inventory\Filament\Support\ClosingActions;
+use Modules\Inventory\Filament\Support\ExportActions;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -45,7 +46,10 @@ final class ClosingTableFitTest extends ModuleTestCase
         $this->assertCount(1, $actions);
         $group = $actions[0];
         $this->assertInstanceOf(ActionGroup::class, $group);
-        $this->assertSame([RowDetailsAction::NAME, 'view', ClosingActions::REOPEN, ClosingActions::APPROVE], array_keys($group->getFlatActions()));
+        $this->assertSame(
+            [RowDetailsAction::NAME, 'view', ExportActions::PRINT, ExportActions::XLSX, ExportActions::CSV, ClosingActions::REOPEN, ClosingActions::APPROVE],
+            array_keys($group->getFlatActions()),
+        );
     }
 
     public function test_secondary_columns_show_from_the_width_where_they_fit(): void

@@ -329,6 +329,27 @@ return [
             'not_found' => 'This closing no longer exists: someone may have reopened it.',
             'not_saved' => 'Not saved: check the data.',
         ],
+        'print' => [
+            'title' => 'Inventory «:label»',
+            'heading' => 'Inventory of assets «:label»',
+            'hint' => 'Print this sheet or save it as PDF from the browser.',
+            'actions' => 'Sheet actions',
+            'back' => 'Back to the closing',
+            'print' => 'Print',
+            'columns' => [
+                'item' => 'Asset',
+                'location' => 'Location',
+                'units' => 'Units',
+                'unit_value' => 'Value per unit',
+                'value' => 'Total value',
+            ],
+            'unvalued' => '{0} Every asset has a value.|{1} :count asset without value: not added to the total.|[2,*] :count assets without value: not added to the total.',
+            'signatures' => 'Signatures',
+            'secretary' => 'Signature of the secretary',
+            'president' => 'Approved by the president',
+            'signature' => 'Name, signature and date',
+            'thousands' => ',',
+        ],
     ],
 
     'import' => [
@@ -418,6 +439,33 @@ return [
             'template_failed_title' => 'The template could not be created',
             'template_failed_body' => 'Try again in a while.',
         ],
+    ],
+
+    'export' => [
+        'columns' => [
+            'name' => 'Name',
+            'description' => 'Description',
+            'category' => 'Category',
+            'location' => 'Location',
+            'units' => 'Units',
+            'condition' => 'Condition',
+            'acquisition_type' => 'Acquisition',
+            'acquired_on' => 'Acquisition date',
+            'unit_value' => 'Value per unit (€)',
+            'total_value' => 'Total value (€)',
+            'voucher_reference' => 'Voucher',
+            'book_value' => 'Book value (€)',
+            'encumbrances' => 'Encumbrances',
+        ],
+        'sheet' => 'Inventory',
+        'out_of_range' => 'Out of range',
+        'actions' => [
+            'group' => 'Export',
+            'xlsx' => 'Excel (.xlsx)',
+            'csv' => 'CSV (.csv)',
+            'print' => 'Print',
+        ],
+        'failed' => 'The file could not be written: try again.',
     ],
 
     'media' => [

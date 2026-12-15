@@ -11,9 +11,10 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosin
 
 /**
  * Closings are seen with `inventory.view_any`, and closed, reopened and approved with
- * `inventory.close`, which also sees them. `inventory.manage` gives nothing here. They are never
- * created, edited or deleted as records: closing, reopening (only one waiting for approval) and
- * approving (only once) are the only changes, and ClosingServiceInterface checks them again.
+ * `inventory.close`, which also sees them; exported and printed only with `inventory.view_any`.
+ * `inventory.manage` gives nothing here. They are never created, edited or deleted as records:
+ * closing, reopening (only one waiting for approval) and approving (only once) are the only
+ * changes, and ClosingServiceInterface checks them again.
  */
 final class InventoryClosingPolicy
 {
@@ -27,6 +28,15 @@ final class InventoryClosingPolicy
     public function view(UserModel $user, InventoryClosingModel $closing): bool
     {
         return $this->viewAny($user);
+    }
+
+    /**
+     * «Exportar» and «Imprimir» a closing: only with `inventory.view_any`, never with
+     * `inventory.close` alone
+     */
+    public function export(UserModel $user, ?InventoryClosingModel $closing = null): bool
+    {
+        return $this->authorize($user, InventoryPermissions::VIEW_ANY);
     }
 
     /**
