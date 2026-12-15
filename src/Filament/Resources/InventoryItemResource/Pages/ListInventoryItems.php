@@ -7,6 +7,8 @@ namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Validation\ValidationException;
+use Modules\Inventory\Filament\Actions\ImportItemsAction;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 
 final class ListInventoryItems extends ListRecords
@@ -14,10 +16,26 @@ final class ListInventoryItems extends ListRecords
     protected static string $resource = InventoryItemResource::class;
 
     /**
+     * A refused confirmation of «Importar» deletes the upload too: Filament has no hook for it
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    public function callMountedAction(array $arguments = []): mixed
+    {
+        try {
+            return parent::callMountedAction($arguments);
+        } catch (ValidationException $exception) {
+            ImportItemsAction::forgetAfterFailedConfirmation($this);
+
+            throw $exception;
+        }
+    }
+
+    /**
      * @return array<Action>
      */
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()];
+        return [CreateAction::make(), ImportItemsAction::make()];
     }
 }

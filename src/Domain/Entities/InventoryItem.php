@@ -18,6 +18,9 @@ use Modules\Inventory\Domain\ValueObjects\Money;
  */
 final class InventoryItem
 {
+    /** Units an item may hold: what the forms and the import accept */
+    public const int MAX_UNITS = 100_000;
+
     /**
      * @throws InvalidArgumentException when a quantity is out of range
      */

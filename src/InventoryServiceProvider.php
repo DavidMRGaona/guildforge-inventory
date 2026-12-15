@@ -8,6 +8,7 @@ use App\Application\Media\Contracts\MediaUsageSourceInterface;
 use App\Application\Modules\DTOs\PermissionDTO;
 use App\Modules\ModuleServiceProvider;
 use Modules\Inventory\Application\Services\CategoryServiceInterface;
+use Modules\Inventory\Application\Services\ItemImportServiceInterface;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Application\Services\LocationServiceInterface;
 use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
@@ -23,6 +24,8 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentI
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentLocationRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentMovementRepository;
 use Modules\Inventory\Infrastructure\Services\CategoryService;
+use Modules\Inventory\Infrastructure\Services\Import\ItemImportService;
+use Modules\Inventory\Infrastructure\Services\Import\ItemImportSpreadsheet;
 use Modules\Inventory\Infrastructure\Services\ItemService;
 use Modules\Inventory\Infrastructure\Services\LocationService;
 use Modules\Inventory\Policies\InventoryCategoryPolicy;
@@ -52,6 +55,9 @@ final class InventoryServiceProvider extends ModuleServiceProvider
         $this->app->bind(ItemRepositoryInterface::class, EloquentItemRepository::class);
         $this->app->bind(MovementRepositoryInterface::class, EloquentMovementRepository::class);
         $this->app->bind(ItemServiceInterface::class, ItemService::class);
+        $this->app->bind(ItemImportServiceInterface::class, ItemImportService::class);
+        // Per request: the dialog reads the same upload several times in one request
+        $this->app->scoped(ItemImportSpreadsheet::class);
     }
 
     /**
