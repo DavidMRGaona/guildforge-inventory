@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Support;
 
+use Illuminate\Database\Query\Builder;
 use Modules\Inventory\Domain\Entities\Location;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\CatalogueName;
@@ -26,7 +27,11 @@ final readonly class VanishingLocationRepository implements LocationRepositoryIn
     public function find(string $id): ?Location
     {
         $found = $this->inner->find($id);
-        InventoryLocationModel::query()->whereKey($id)->delete();
+        // Only as the database allows it: one no item is kept in
+        InventoryLocationModel::query()
+            ->whereKey($id)
+            ->whereNotExists(static fn (Builder $items): Builder => $items->from('inventory_items')->whereColumn('inventory_items.location_id', 'inventory_locations.id'))
+            ->delete();
 
         return $found;
     }

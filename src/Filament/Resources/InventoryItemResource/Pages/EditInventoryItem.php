@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 use Modules\Inventory\Filament\Support\ItemFormData;
+use Modules\Inventory\Filament\Support\ItemMovementActions;
 
 final class EditInventoryItem extends EditRecord
 {
@@ -20,11 +22,25 @@ final class EditInventoryItem extends EditRecord
     protected static string $resource = InventoryItemResource::class;
 
     /**
-     * @return array<Action>
+     * The history and, grouped so the header fits a phone, what changes the units or the location
+     *
+     * @return array<Action|ActionGroup>
      */
     protected function getHeaderActions(): array
     {
-        return [InventoryItemResource::deleteAction(DeleteAction::make())];
+        return [
+            ItemMovementActions::history(),
+            ActionGroup::make([
+                ItemMovementActions::retire(),
+                ItemMovementActions::relocate(),
+                ItemMovementActions::adjustCount(),
+            ])
+                ->label(ItemMovementActions::text('group'))
+                ->icon('heroicon-m-ellipsis-vertical')
+                ->color('gray')
+                ->button(),
+            InventoryItemResource::deleteAction(DeleteAction::make()),
+        ];
     }
 
     /**

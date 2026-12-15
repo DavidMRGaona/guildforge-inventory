@@ -10,20 +10,26 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Modules\Inventory\Application\DTOs\CountAdjustmentDTO;
 use Modules\Inventory\Application\DTOs\ItemDetailsDTO;
 use Modules\Inventory\Application\DTOs\NewItemDTO;
+use Modules\Inventory\Application\DTOs\RelocationDTO;
+use Modules\Inventory\Application\DTOs\RetirementDTO;
 use Modules\Inventory\Application\Services\AcquisitionDateRule;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
+use Modules\Inventory\Application\Services\MovementDateRule;
 use Modules\Inventory\Domain\Entities\Category;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Entities\Location;
 use Modules\Inventory\Domain\Entities\Movement;
-use Modules\Inventory\Domain\Enums\AcquisitionDateRefusal;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
+use Modules\Inventory\Domain\Enums\DateRefusal;
 use Modules\Inventory\Domain\Enums\ItemCondition;
+use Modules\Inventory\Domain\Enums\RetirementReason;
 use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
+use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
 use Modules\Inventory\Domain\Repositories\CategoryRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
@@ -39,6 +45,7 @@ final readonly class ItemService implements ItemServiceInterface
         private CategoryRepositoryInterface $categories,
         private LocationRepositoryInterface $locations,
         private AcquisitionDateRule $acquisitionDates,
+        private MovementDateRule $movementDates,
         private TimezoneServiceInterface $timezones,
         private MediaFileReleaserInterface $releaser,
     ) {}
@@ -87,6 +94,8 @@ final readonly class ItemService implements ItemServiceInterface
                 return $item;
             }
 
+            // Read before saving, while the item still holds the category it leaves
+            $changes = $this->withCategoryNames($changes);
             $this->items->save($item);
             $this->movements->record(Movement::revision(
                 Str::uuid7()->toString(),
@@ -100,6 +109,59 @@ final readonly class ItemService implements ItemServiceInterface
                 // Queued after the commit, and only deleted if nobody else uses it
                 $this->releaser->release($previousImage);
             }
+
+            return $item;
+        });
+    }
+
+    public function retire(string $id, RetirementDTO $data, ?string $actorId): InventoryItem
+    {
+        $reason = RetirementReason::tryFrom($data->reason) ?? throw new InvalidArgumentException('Unknown retirement reason');
+        $occurredOn = $this->movementDate($data->occurredOn);
+
+        return DB::transaction(function () use ($id, $data, $reason, $occurredOn, $actorId): InventoryItem {
+            $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            // Checked against the units in force now, under the lock, whatever the form offered
+            $item->retire($data->units, $data->everyUnitConfirmed);
+            $movement = Movement::retired(Str::uuid7()->toString(), $item->id, $data->units, $reason, $occurredOn, $data->note, $actorId);
+
+            $this->items->save($item);
+            $this->movements->record($movement);
+
+            return $item;
+        });
+    }
+
+    public function relocate(string $id, RelocationDTO $data, ?string $actorId): InventoryItem
+    {
+        $occurredOn = $this->movementDate($data->occurredOn);
+
+        return DB::transaction(function () use ($id, $data, $occurredOn, $actorId): InventoryItem {
+            $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            $from = $this->locations->find($item->locationId) ?? throw CatalogueEntryNotFoundException::withId($item->locationId);
+            $item->relocate($data->locationId);
+            $to = $this->locations->find($data->locationId) ?? throw CatalogueEntryNotFoundException::withId($data->locationId);
+            $movement = Movement::relocated(Str::uuid7()->toString(), $item->id, $from, $to, $occurredOn, $data->note, $actorId);
+
+            // A location deleted meanwhile is stopped here by the foreign key
+            $this->items->save($item);
+            $this->movements->record($movement);
+
+            return $item;
+        });
+    }
+
+    public function adjustCount(string $id, CountAdjustmentDTO $data, ?string $actorId): InventoryItem
+    {
+        $occurredOn = $this->movementDate($data->occurredOn);
+
+        return DB::transaction(function () use ($id, $data, $occurredOn, $actorId): InventoryItem {
+            $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            $difference = $item->adjustCount($data->quantity);
+            $movement = Movement::countAdjusted(Str::uuid7()->toString(), $item->id, $difference, $occurredOn, $data->note, $actorId);
+
+            $this->items->save($item);
+            $this->movements->record($movement);
 
             return $item;
         });
@@ -150,9 +212,57 @@ final readonly class ItemService implements ItemServiceInterface
     {
         $refusal = $this->acquisitionDates->refusal($acquiredOn);
 
-        if ($refusal instanceof AcquisitionDateRefusal) {
+        if ($refusal instanceof DateRefusal) {
             throw AcquisitionDateRefusedException::because($refusal);
         }
+    }
+
+    /**
+     * The day a movement happened, as MovementDateRule allows it
+     *
+     * @throws MovementDateRefusedException
+     * @throws InvalidArgumentException when it is not a date written as Y-m-d
+     */
+    private function movementDate(string $day): DateTimeImmutable
+    {
+        $date = $this->date($day) ?? throw new InvalidArgumentException('A movement needs a date');
+        $refusal = $this->movementDates->refusal($date);
+
+        if ($refusal instanceof DateRefusal) {
+            throw MovementDateRefusedException::because($refusal);
+        }
+
+        return $date;
+    }
+
+    /**
+     * A correction keeps the category by its name, as it was called then, so the history reads
+     * the same after it is renamed or deleted; every other field keeps its place
+     *
+     * @param  array<string, array{from: string|null, to: string|null}>  $changes
+     * @return non-empty-array<string, array{from: string|null, to: string|null}>
+     */
+    private function withCategoryNames(array $changes): array
+    {
+        $named = [];
+
+        foreach ($changes as $field => $change) {
+            if ($field === 'category_id') {
+                $named['category'] = ['from' => $this->categoryName($change['from']), 'to' => $this->categoryName($change['to'])];
+
+                continue;
+            }
+
+            $named[$field] = $change;
+        }
+
+        /** @var non-empty-array<string, array{from: string|null, to: string|null}> $named */
+        return $named;
+    }
+
+    private function categoryName(?string $id): ?string
+    {
+        return $id === null ? null : $this->categories->find($id)?->name->value;
     }
 
     private function date(?string $day): ?DateTimeImmutable

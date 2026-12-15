@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Modules\Inventory\Domain\Entities;
 
 use InvalidArgumentException;
+use Modules\Inventory\Domain\Enums\MovementRefusal;
+use Modules\Inventory\Domain\Exceptions\MovementRefusedException;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
 
 /**
  * An asset of the association, one per acquisition: ten chairs bought another day at another
  * price are another item. Its details may be corrected; its location and its quantity in force
- * only change through movements, and the units it was acquired with never change.
+ * only change through retirements, relocations and count adjustments, each recorded as a
+ * movement, and the units it was acquired with never change.
  */
 final class InventoryItem
 {
@@ -21,8 +24,8 @@ final class InventoryItem
     private function __construct(
         public readonly string $id,
         public private(set) ItemDetails $details,
-        public readonly string $locationId,
-        public readonly int $quantity,
+        public private(set) string $locationId,
+        public private(set) int $quantity,
         public readonly int $initialQuantity,
         public readonly ?string $createdBy,
     ) {
@@ -69,6 +72,67 @@ final class InventoryItem
     }
 
     /**
+     * Takes units out of force: one at least, never more than are in force, and every unit left
+     * only when that was confirmed
+     *
+     * @throws MovementRefusedException
+     */
+    public function retire(int $units, bool $everyUnitConfirmed): void
+    {
+        $this->assertInForce();
+
+        if ($units < 1 || $units > $this->quantity) {
+            throw MovementRefusedException::because(MovementRefusal::UnitsOutOfRange);
+        }
+
+        if ($units === $this->quantity && ! $everyUnitConfirmed) {
+            throw MovementRefusedException::because(MovementRefusal::EveryUnitUnconfirmed);
+        }
+
+        $this->quantity -= $units;
+    }
+
+    /**
+     * Moves every unit to another location
+     *
+     * @throws MovementRefusedException
+     */
+    public function relocate(string $locationId): void
+    {
+        $this->assertInForce();
+
+        if ($locationId === $this->locationId) {
+            throw MovementRefusedException::because(MovementRefusal::SameLocation);
+        }
+
+        $this->locationId = $locationId;
+    }
+
+    /**
+     * Puts a miscounted quantity right, up or down, and says by how much it changed. The units it
+     * was acquired with stay as they were, and no unit left is a retirement, never an adjustment.
+     *
+     * @throws MovementRefusedException
+     */
+    public function adjustCount(int $quantity): int
+    {
+        $this->assertInForce();
+
+        if ($quantity < 1) {
+            throw MovementRefusedException::because(MovementRefusal::CountToZero);
+        }
+
+        if ($quantity === $this->quantity) {
+            throw MovementRefusedException::because(MovementRefusal::CountUnchanged);
+        }
+
+        $difference = $quantity - $this->quantity;
+        $this->quantity = $quantity;
+
+        return $difference;
+    }
+
+    /**
      * In force while any unit is
      */
     public function isInForce(): bool
@@ -82,5 +146,17 @@ final class InventoryItem
     public function totalValue(): ?Money
     {
         return $this->details->unitValue?->times($this->quantity);
+    }
+
+    /**
+     * An item with every unit retired is only kept for its history
+     *
+     * @throws MovementRefusedException
+     */
+    private function assertInForce(): void
+    {
+        if (! $this->isInForce()) {
+            throw MovementRefusedException::because(MovementRefusal::NothingInForce);
+        }
     }
 }
