@@ -2,7 +2,7 @@
 id: inventory.panel.barcode
 title: Leer códigos de barras
 summary: Escribe o lee con un lector o la cámara el código de barras de un bien para copiar los datos de otra ficha o, si es un libro, traerlos de Open Library.
-category: inventory
+category: association
 audience: panel
 order: 30
 keywords: [código de barras, codigo de barras, escanear, escáner, escaner, lector, pistola, lector usb, bluetooth, cámara, camara, móvil, movil, foto del código, ean, ean-13, ean-8, upc, isbn, libro, libros, juego de mesa, open library, portada, rellenar, copiar datos, mismo código, permiso de cámara]

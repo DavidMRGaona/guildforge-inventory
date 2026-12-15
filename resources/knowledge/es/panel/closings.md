@@ -2,7 +2,7 @@
 id: inventory.panel.closings
 title: Cerrar, aprobar, exportar e imprimir el inventario
 summary: Guarda la copia del inventario de un ejercicio, reábrela si hay que corregir algo, anota su aprobación en asamblea y sácala a una hoja de cálculo o en papel para firmarla.
-category: inventory
+category: association
 audience: panel
 order: 40
 keywords: [cierre, cierres, cerrar, cerrar el ejercicio, cierre anual, fin de año, ejercicio, copia, reabrir, deshacer cierre, aprobar, aprobación, asamblea, asamblea general, acta, junta, exportar, descargar, excel, xlsx, csv, hoja de cálculo, imprimir, pdf, firmar, firma, secretaría, presidencia, visto bueno, vº bº, fecha cerrada]

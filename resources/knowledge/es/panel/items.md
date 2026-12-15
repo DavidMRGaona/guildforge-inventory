@@ -2,7 +2,7 @@
 id: inventory.panel.items
 title: Dar de alta y mantener los bienes
 summary: Crea la ficha de un bien, corrige sus datos, dalo de baja, trasládalo o ajusta su recuento, y lee los totales de la lista.
-category: inventory
+category: association
 audience: panel
 order: 20
 keywords: [alta, dar de alta, nuevo bien, añadir bien, crear bien, registrar, ficha, editar bien, corregir, corrección, cambiar estado, deteriorado, inservible, baja, dar de baja, rotura, roto, pérdida, perdido, venta, vender, donación, donar, regalar, traslado, trasladar, mover, cambiar de sitio, ubicación, ajustar recuento, recuento, contar, unidades, cantidad, historial, foto, imagen, valor, precio, sin valorar, sin fecha, totales, filtros, buscar, borrar bien, eliminar bien, tope, límite, fecha cerrada]

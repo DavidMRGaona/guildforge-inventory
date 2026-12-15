@@ -128,13 +128,13 @@ final class InventoryGuidesTest extends ModuleTestCase
         }
     }
 
-    public function test_the_guides_sit_in_the_inventory_category(): void
+    public function test_the_guides_sit_in_the_core_association_category(): void
     {
         $guide = $this->queries()->guide(UserModel::factory()->admin()->create(), GuideAudience::Panel, GuideId::fromString('inventory.panel.overview'));
 
         $this->assertNotNull($guide);
-        $this->assertSame('inventory', $guide->category->id);
-        $this->assertSame('Inventario', $guide->category->label);
+        $this->assertSame('association', $guide->category->id);
+        $this->assertSame('Asociación', $guide->category->label);
     }
 
     public function test_whoever_may_only_close_gets_the_help_on_the_closings_pages(): void
