@@ -6,9 +6,32 @@ Ayuda a cumplir el artículo 14.1 de la Ley Orgánica 1/2002, reguladora del Der
 
 ## Requisitos
 
-- El core 3.103.0 o posterior (`^3.103.0`).
-- PHP 8.5 o posterior y Laravel 13.
-- Filament 5.
+- GuildForge core `^3.103.0` (el lector de códigos de barras se carga con los scripts del panel del core, desde 3.103.0)
+- PHP >= 8.5, Laravel >= 13, Filament 5
+
+El core rechaza el módulo si no se cumplen (`module.json` → `requires`).
+
+## Instalación
+
+1. Descarga `inventory-X.Y.Z.zip` de la última release de `DavidMRGaona/guildforge-inventory` en GitHub.
+2. En el panel, activa el modo mantenimiento (**Sistema → Configuración → Configuración del sitio** → pestaña **Mantenimiento**).
+3. En **Módulos**, pulsa **Instalar**, sube el ZIP y pulsa **Instalar / actualizar**.
+4. Pulsa **Habilitar** en el módulo: la primera vez ejecuta sus migraciones.
+5. Desactiva el modo mantenimiento.
+6. Da los permisos en el editor de roles (ver «Permisos»): ninguno tiene rol por defecto.
+
+Las versiones nuevas se aplican desde **Actualizaciones de módulos** (también con el modo mantenimiento activo) o con `php artisan module:update inventory`.
+
+### En desarrollo
+
+Con el repositorio clonado en `src/modules/inventory`, desde `src/`:
+
+```bash
+php artisan module:discover
+php artisan module:enable inventory
+```
+
+El script del lector de códigos de barras (`resources/js/panel/`) se compila con las herramientas del core; en las releases lo compila el CI y va dentro del ZIP.
 
 ## Qué hace
 
@@ -19,7 +42,7 @@ En *Asociación → Inventario*. Cada ficha es una adquisición: lo que se compr
 - **Alta** con su movimiento, fechado el día de la adquisición o, si no se sabe, el día del alta.
 - **Edición** que anota cada corrección en el historial, con el valor de antes y el de después.
 - **Dar de baja**, **Trasladar** y **Ajustar recuento**, cada uno con su fecha, su motivo o su nota. Las unidades de alta nunca cambian.
-- **Historial** de movimientos que no se edita ni se borra. Una ficha solo se puede borrar si nunca estuvo en un cierre.
+- **Historial** de movimientos que no se edita ni se borra. Una ficha solo se puede borrar si no está en ningún cierre.
 - Filtros por situación, categoría, ubicación, estado, forma de adquisición y datos por completar, y una línea de totales (bienes, unidades, valor y bienes sin valorar) de lo que muestra la lista. Un bien sin valorar nunca cuenta como 0 €.
 - Categorías y ubicaciones en *Catálogos*, ordenables y sin nombres repetidos.
 
@@ -31,7 +54,7 @@ Si otro bien tiene el mismo código, se ofrece copiar su nombre, categoría, des
 
 ### Cierres
 
-En *Asociación → Inventario → Cierres del inventario*. Cerrar un ejercicio guarda una copia de cada bien tal como estaba al terminar el día elegido, con una vista previa antes de cerrar. Solo puede haber un cierre sin aprobar a la vez; mientras lo esté, se puede reabrir para corregir y volver a cerrar. Aprobarlo anota la fecha de la asamblea y el acta, y es irreversible: pide doble confirmación.
+En *Asociación → Inventario → Cierres del inventario*. Cerrar un ejercicio guarda una copia de cada bien, con una vista previa antes de cerrar: las unidades y la ubicación se reconstruyen como estaban al terminar el día elegido; el resto (estado, valor, categoría, descripción, fecha de adquisición, justificante…) se copia como está al cerrar. Solo puede haber un cierre sin aprobar a la vez; mientras lo esté, se puede reabrir para corregir y volver a cerrar. Aprobarlo anota la fecha de la asamblea y el acta, y es irreversible: pide doble confirmación.
 
 Desde que se cierra, aprobado o no, los movimientos y las altas a mano tienen que llevar una fecha posterior a la del cierre, para que la copia y el inventario cuadren.
 
@@ -49,9 +72,9 @@ Ninguno se sugiere para ningún rol: la administración los da en el editor de r
 
 | Permiso | Qué permite |
 |---|---|
-| `inventory.view_any` («Ver el inventario») | Ver los bienes, su historial y los cierres; exportarlos e imprimirlos |
-| `inventory.manage` («Gestionar el inventario») | Dar de alta, editar, dar de baja, trasladar, ajustar e importar bienes; gestionar categorías y ubicaciones |
-| `inventory.close` («Cerrar y aprobar el inventario») | Cerrar un ejercicio, reabrir un cierre sin aprobar y anotar su aprobación |
+| `inventory.view_any` («Ver el inventario») | Ver los bienes, su historial, las categorías, las ubicaciones y los cierres; exportar los bienes y los cierres, e imprimir los cierres |
+| `inventory.manage` («Gestionar el inventario») | Dar de alta, editar, dar de baja, trasladar, ajustar, importar y borrar bienes; gestionar categorías y ubicaciones. Deja ver la lista de bienes, pero no exportarla ni ver los cierres |
+| `inventory.close` («Cerrar y aprobar el inventario») | Cerrar un ejercicio, reabrir un cierre sin aprobar y anotar su aprobación. Deja ver los cierres, pero no exportarlos ni imprimirlos, ni la lista de bienes |
 
 ## Tablas
 
@@ -78,7 +101,9 @@ Las fotos de los bienes y las portadas descargadas se guardan bajo `inventory/` 
 
 ## Privacidad
 
-Solo los ISBN se consultan fuera, en Open Library (`openlibrary.org`, y `covers.openlibrary.org` para las portadas). Se envía únicamente el número, desde el servidor, por https, sin cookies ni datos de la cuenta ni de la asociación. Las respuestas no se guardan en los registros. Los demás códigos no salen del sitio.
+Solo se consulta fuera un ISBN que ninguna ficha tiene ya, en Open Library: los datos del libro en `openlibrary.org` y la portada en `covers.openlibrary.org`, que la sirve desde el Internet Archive (`archive.org` y sus servidores `ia<n>.us.archive.org`). Se envía únicamente el número, desde el servidor, por https, sin cookies ni datos de la cuenta ni de la asociación, y solo a esos hosts: cada redirección se comprueba antes de seguirla. Las respuestas no se guardan en los registros. Los demás códigos no salen del sitio.
+
+La imagen de la cámara se procesa en el navegador y no se envía: al servidor solo llega el código leído.
 
 ## Guías de ayuda
 

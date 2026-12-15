@@ -21,7 +21,7 @@ Esta guía explica las piezas y quién puede hacer cada cosa. Las demás guías 
 | Pieza | Qué es |
 |---|---|
 | **Bien** | Una ficha por adquisición: lo que se compró, se donó o se fabricó de una vez. Diez sillas iguales compradas juntas son una ficha con 10 unidades; si un año después se compran cinco más, son otra ficha. |
-| **Movimiento** | Todo lo que le pasa a un bien queda en su historial: el alta, las correcciones, los cambios de estado, las bajas, los traslados, los ajustes de recuento y la importación, con la fecha y quién lo anotó. El historial no se edita ni se borra. |
+| **Movimiento** | Todo lo que le pasa a un bien queda en su historial: el alta, las correcciones, los cambios de estado, las bajas, los traslados, los ajustes de recuento y la importación, con la fecha y quién lo anotó. El historial no se edita ni se borra; solo desaparece si se borra una ficha creada por error. |
 | **Categoría** | Agrupa los bienes: mobiliario, juegos de mesa, material informático… |
 | **Ubicación** | Dónde se guarda cada bien: el local, un almacén, un trastero… |
 | **Cierre** | La copia del inventario a una fecha, normalmente el último día del ejercicio, que se presenta a la asamblea y queda **Aprobado** cuando ella lo aprueba. |
@@ -32,16 +32,16 @@ Ninguno de estos permisos se da solo a ningún rol, tampoco al de edición: la a
 
 | Permiso | Qué permite |
 |---|---|
-| **Ver el inventario** | Ver los bienes, su historial y los cierres, exportarlos a una hoja de cálculo e imprimir los cierres |
-| **Gestionar el inventario** | Dar de alta, editar, dar de baja, trasladar, ajustar e importar bienes, y gestionar las categorías y las ubicaciones. Deja ver la lista de bienes, pero no exportarla ni ver los cierres |
-| **Cerrar y aprobar el inventario** | Cerrar el inventario de un ejercicio, reabrir un cierre sin aprobar y anotar su aprobación en asamblea. Deja ver los cierres, pero no exportarlos, imprimirlos ni ver los bienes |
+| **Ver el inventario** | Ver los bienes, su historial, las categorías, las ubicaciones y los cierres, exportar los bienes y los cierres a una hoja de cálculo e imprimir los cierres |
+| **Gestionar el inventario** | Dar de alta, editar, dar de baja, trasladar, ajustar, importar y borrar bienes, y gestionar las categorías y las ubicaciones. Deja ver la lista de bienes, pero no exportarla ni ver los cierres |
+| **Cerrar y aprobar el inventario** | Cerrar el inventario de un ejercicio, reabrir un cierre sin aprobar y anotar su aprobación en asamblea. Deja ver los cierres, pero no exportarlos ni imprimirlos, ni la lista de bienes |
 
 > [!TIP]
 > Lo más sencillo es dar **Ver el inventario** a todos los roles que trabajen con él y añadir los otros dos solo a quien tenga que cambiar los bienes o cerrar el ejercicio.
 
 ## Dónde está cada cosa
 
-- En el menú lateral, el grupo **Asociación** tiene **Inventario**, la lista de bienes, y debajo **Cierres del inventario**.
+- En el menú lateral, el grupo **Asociación** tiene **Inventario**, la lista de bienes, y debajo **Cierres del inventario**. Con solo **Cerrar y aprobar el inventario**, **Cierres del inventario** aparece sola en el grupo **Asociación**.
 - Las categorías y las ubicaciones están en el grupo **Catálogos**, como **Categorías de inventario** y **Ubicaciones de inventario**.
 - Las fotos de los bienes aparecen en la **Biblioteca de medios** con el origen «Fotos del inventario».
 
@@ -54,11 +54,17 @@ Cada bien tiene una categoría y una ubicación, así que conviene crear las dos
 3. Escribe el **Nombre**. A una ubicación puedes añadirle una **Descripción** que ayude a encontrar lo que se guarda allí.
 4. Pulsa **Crear**.
 
-No puede haber dos categorías, ni dos ubicaciones, con el mismo nombre. Para cambiar el orden en que salen en las listas y en los desplegables, arrastra las filas de la lista (sin ninguna búsqueda escrita).
+No puede haber dos categorías, ni dos ubicaciones, con el mismo nombre.
+
+Para cambiar el orden en que salen en las listas y en los desplegables:
+
+1. En la lista, pulsa **Reordenar registros**. El botón no aparece si hay una búsqueda escrita: bórrala antes.
+2. Arrastra las filas al orden que quieras.
+3. Pulsa **Terminar de reordenar registros**.
 
 Cambiar el nombre de una categoría o una ubicación no cambia el historial: cada movimiento guarda los nombres que tenían cuando se anotó.
 
-Una categoría o una ubicación solo se puede borrar si ningún bien la usa, tampoco uno dado de baja. Al borrarla tienes que marcar la casilla **Entiendo que no se puede deshacer**.
+Una categoría o una ubicación solo se puede borrar si ningún bien la usa, tampoco uno dado de baja; mientras alguno la use, **Borrar** no aparece. Al borrarla tienes que marcar la casilla **Entiendo que no se puede deshacer**.
 
 > [!TIP]
 > Si importas el inventario desde una hoja de cálculo, las categorías y las ubicaciones que falten se crean solas.
@@ -66,9 +72,10 @@ Una categoría o una ubicación solo se puede borrar si ningún bien la usa, tam
 ## Si algo no sale bien
 
 - **No ves Inventario en el menú**: te falta el permiso **Ver el inventario** o **Gestionar el inventario**. Pídeselo a la administración.
-- **No puedes borrar una categoría o una ubicación**: algún bien la usa, aunque esté dado de baja: un bien dado de baja conserva su categoría y su ubicación. Mientras alguno la use, no se puede borrar.
+- **No ves Cierres del inventario**: te falta el permiso **Ver el inventario** o **Cerrar y aprobar el inventario**.
+- **No aparece Borrar en una categoría o una ubicación**: algún bien la usa, aunque esté dado de baja, porque un bien dado de baja conserva su categoría y su ubicación.
 
 [[action:filament.admin.resources.inventario.index|Ver el inventario|if=inventory:inventory.view_any]]
 [[action:filament.admin.resources.categorias-de-inventario.index|Ver las categorías|if=inventory:inventory.manage]]
 [[action:filament.admin.resources.ubicaciones-de-inventario.index|Ver las ubicaciones|if=inventory:inventory.manage]]
-[[action:filament.admin.resources.cierres-del-inventario.index|Ver los cierres|if=inventory:inventory.close]]
+[[action:filament.admin.resources.cierres-del-inventario.index|Ver los cierres|if=inventory.can_view_closings]]

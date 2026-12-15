@@ -17,14 +17,17 @@ Cerrar, reabrir y aprobar necesitan el permiso **Cerrar y aprobar el inventario*
 
 ## Cerrar un ejercicio
 
-1. En el menú lateral, abre **Asociación**, despliega **Inventario** y elige **Cierres del inventario**.
+1. En el menú lateral, abre **Asociación** y elige **Cierres del inventario**. Si ves los bienes, está debajo de **Inventario**.
 2. Pulsa **Cerrar inventario**.
 3. Escribe una **Etiqueta** que no se repita, por ejemplo «Ejercicio 2026».
 4. Elige la **Fecha del inventario**: el día al que se refiere, normalmente el último del ejercicio. No puede ser posterior a hoy.
 5. Pulsa **Siguiente** para ver el **Resumen**: cuántos bienes y unidades tendrá la copia, su valor y cuántos están sin valorar. También avisa de los bienes que tienen bajas, ajustes o traslados posteriores a esa fecha, que se copian como estaban entonces, y de los adquiridos después, que quedan fuera.
 6. Pulsa **Cerrar inventario**.
 
-La copia se hace bien a bien: cada ficha con las unidades, la ubicación, el estado y el valor que tenía al terminar ese día. Los bienes sin fecha de adquisición entran en todos los cierres. El cierre queda **Sin aprobar**.
+La copia se hace bien a bien. De cada ficha se reconstruyen las unidades y la ubicación que tenía al terminar ese día; el resto (estado, valor, categoría, descripción, fecha de adquisición, justificante…) se copia tal como está en el momento de cerrar. Los bienes sin fecha de adquisición entran en todos los cierres. El cierre queda **Sin aprobar**.
+
+> [!TIP]
+> Si vas a corregir valores o estados de ese ejercicio, hazlo antes de cerrarlo.
 
 > [!IMPORTANT]
 > Solo puede haber un cierre sin aprobar a la vez: para cerrar otro, aprueba o reabre el anterior. Y la fecha de un cierre nuevo tiene que ser posterior a la del último aprobado.
@@ -35,7 +38,7 @@ Desde que se cierra, esté aprobado o no, lo copiado y lo que dice el inventario
 
 - Las bajas, los traslados y los ajustes de recuento tienen que llevar una fecha posterior a la del cierre.
 - Un bien dado de alta a mano no puede llevar una fecha de adquisición igual o anterior a la del cierre.
-- Una importación no se puede hacer el mismo día del cierre, porque sus movimientos llevan la fecha de hoy.
+- Mientras el último cierre tenga la fecha de hoy, no se puede importar, porque los movimientos de importación llevan la fecha de hoy.
 
 Lo que se descubra tarde se anota con el día en que se descubre, explicándolo en la nota. Corregir los datos de una ficha, su fecha de adquisición incluida, sigue estando permitido: el cierre guarda su propia copia.
 
@@ -73,7 +76,7 @@ Puedes descargar en `.xlsx` (Excel) o `.csv`:
 
 El `.csv` está pensado para las hojas de cálculo en español: separa las columnas con punto y coma y respeta las tildes. Los importes llevan coma decimal y las fechas, día, mes y año.
 
-Los nombres y las notas los escriben personas, así que se protegen: un texto que empiece por `=`, `+`, `-` o `@` sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute como una fórmula.
+Los nombres, las descripciones, los justificantes y las cargas los escriben personas, así que se protegen: un texto que empiece por `=`, `+`, `-`, `@` o un carácter de control (un tabulador o un retorno de carro) sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute como una fórmula. Las notas de las fichas no se exportan.
 
 ## Imprimir para firmar
 
@@ -90,4 +93,4 @@ La hoja lista los bienes por categoría, con el total de cada categoría y el to
 - **«Este cierre ya no existe»**: otra persona lo ha reabierto mientras lo mirabas.
 - **No ves Exportar ni Imprimir**: te falta el permiso **Ver el inventario**.
 
-[[action:filament.admin.resources.cierres-del-inventario.index|Ver los cierres|if=inventory:inventory.view_any]]
+[[action:filament.admin.resources.cierres-del-inventario.index|Ver los cierres|if=inventory.can_view_closings]]

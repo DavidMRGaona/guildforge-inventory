@@ -57,11 +57,25 @@ final class ClosingResourceTest extends ModuleTestCase
     public function test_it_sits_under_the_inventory_in_the_association_group(): void
     {
         $this->assertSame(PanelNavigationGroup::Association->getLabel(), InventoryClosingResource::getNavigationGroup());
-        $this->assertSame(InventoryItemResource::getNavigationLabel(), InventoryClosingResource::getNavigationParentItem());
         $this->assertSame('Cierres del inventario', InventoryClosingResource::getNavigationLabel());
         $this->assertSame('cierre del inventario', InventoryClosingResource::getModelLabel());
         $this->assertSame('cierres-del-inventario', InventoryClosingResource::getSlug());
         $this->assertSame(['index', 'view', 'print'], array_keys(InventoryClosingResource::getPages()));
+    }
+
+    public function test_it_hangs_from_the_inventory_only_for_whoever_sees_the_items(): void
+    {
+        $this->actingAs($this->userWith(InventoryPermissions::VIEW_ANY));
+        $this->assertSame(InventoryItemResource::getNavigationLabel(), InventoryClosingResource::getNavigationParentItem());
+
+        // With only the closing permission «Inventario» is not shown, and Filament would hide its child
+        $this->actingAs($this->userWith(InventoryPermissions::CLOSE));
+        $this->assertNull(InventoryClosingResource::getNavigationParentItem());
+        $items = InventoryClosingResource::getNavigationItems();
+        $this->assertCount(1, $items);
+        $this->assertNull($items[0]->getParentItem());
+        $this->assertTrue($items[0]->isVisible());
+        $this->assertFalse(InventoryItemResource::canViewAny());
     }
 
     public function test_without_permissions_the_closings_stay_out_of_reach(): void

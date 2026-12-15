@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory;
 
+use App\Application\Knowledge\Contracts\KnowledgeCapabilityInterface;
 use App\Application\Media\Contracts\MediaUsageSourceInterface;
 use App\Application\Modules\DTOs\PanelScriptDTO;
 use App\Application\Modules\DTOs\PermissionDTO;
@@ -23,6 +24,7 @@ use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use Modules\Inventory\Filament\Media\InventoryItemPhotoMediaSource;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\CreateInventoryItem;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInventoryItem;
+use Modules\Inventory\Infrastructure\Knowledge\SeesClosingsCapability;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -111,6 +113,14 @@ final class InventoryServiceProvider extends ModuleServiceProvider
         return [
             new PanelScriptDTO('resources/js/panel/barcodeScanner.ts', [CreateInventoryItem::class, EditInventoryItem::class]),
         ];
+    }
+
+    /**
+     * @return array<class-string<KnowledgeCapabilityInterface>>
+     */
+    public function registerKnowledgeCapabilities(): array
+    {
+        return [SeesClosingsCapability::class];
     }
 
     /**

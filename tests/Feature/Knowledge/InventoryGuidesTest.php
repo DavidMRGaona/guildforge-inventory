@@ -128,6 +128,58 @@ final class InventoryGuidesTest extends ModuleTestCase
         }
     }
 
+    public function test_the_guides_sit_in_the_inventory_category(): void
+    {
+        $guide = $this->queries()->guide(UserModel::factory()->admin()->create(), GuideAudience::Panel, GuideId::fromString('inventory.panel.overview'));
+
+        $this->assertNotNull($guide);
+        $this->assertSame('inventory', $guide->category->id);
+        $this->assertSame('Inventario', $guide->category->label);
+    }
+
+    public function test_whoever_may_only_close_gets_the_help_on_the_closings_pages(): void
+    {
+        $this->travelTo('2026-06-15 10:00:00');
+        $this->aCategory();
+        $this->aLocation();
+        $this->anItem();
+        $closing = $this->aClosing();
+        $this->actingAs($this->userWith(InventoryPermissions::CLOSE));
+
+        foreach ([[ListInventoryClosings::class, []], [ViewInventoryClosing::class, ['record' => $closing->getRouteKey()]]] as [$page, $parameters]) {
+            Livewire::test($page, $parameters)
+                ->assertActionHasUrl('contextualHelp', KnowledgeBasePage::getUrl(['guia' => 'inventory.panel.closings']));
+        }
+    }
+
+    public function test_whoever_may_only_look_gets_the_help_on_the_catalogues(): void
+    {
+        $this->actingAs($this->userWith(InventoryPermissions::VIEW_ANY));
+
+        foreach ([ListInventoryCategories::class, ListInventoryLocations::class] as $page) {
+            Livewire::test($page)
+                ->assertActionHasUrl('contextualHelp', KnowledgeBasePage::getUrl(['guia' => 'inventory.panel.overview']));
+        }
+    }
+
+    public function test_the_button_to_the_closings_shows_to_whoever_may_open_them(): void
+    {
+        $closings = 'href="'.InventoryClosingResource::getUrl('index', isAbsolute: false).'"';
+
+        foreach ([InventoryPermissions::VIEW_ANY, InventoryPermissions::CLOSE] as $permission) {
+            $this->assertStringContainsString($closings, $this->overviewHtml($this->userWith($permission)), $permission);
+        }
+        $this->assertStringNotContainsString($closings, $this->overviewHtml($this->userWith(InventoryPermissions::MANAGE)));
+    }
+
+    private function overviewHtml(UserModel $user): string
+    {
+        $guide = $this->queries()->guide($user, GuideAudience::Panel, GuideId::fromString('inventory.panel.overview'));
+        $this->assertNotNull($guide);
+
+        return $guide->html;
+    }
+
     /**
      * @return list<string>
      */

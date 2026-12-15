@@ -26,7 +26,7 @@ Si ya llevabas el inventario en una hoja de cálculo, puedes darlo de alta de un
 
 Si alguna fila tiene un error, no se guarda ninguna: corrige el archivo y vuelve a subirlo. Al importar se comprueba todo otra vez.
 
-Cada bien entra con todas sus unidades en vigor y un movimiento de **Importación** fechado hoy, el día en que se registra, sea cual sea su fecha de adquisición. Por eso no se puede importar el mismo día de un cierre del inventario.
+Cada bien entra con todas sus unidades en vigor y un movimiento de **Importación** fechado hoy, el día en que se registra, sea cual sea su fecha de adquisición. Por eso no se puede importar mientras el último cierre del inventario tenga la fecha de hoy.
 
 ## Columnas
 
@@ -38,12 +38,12 @@ Cada bien entra con todas sus unidades en vigor y un movimiento de **Importació
 - Importes con coma o punto decimal y sin separador de miles, por ejemplo `12,50`. La cantidad por el valor por unidad no puede pasar de 9.999.999.999,99 €.
 - Las categorías y ubicaciones que no existan se crean, comparando los nombres sin mayúsculas ni espacios de más.
 
-De una fórmula se lee el resultado que guardó la hoja, nunca la fórmula. Y al exportar, un texto que empiece por `=`, `+`, `-` o `@` sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute.
+De una celda con fórmula se lee el resultado que guardó la hoja. Y al exportar, un texto que empiece por `=`, `+`, `-` o `@` sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute.
 
 ## Si algo no sale bien
 
 - **«Faltan columnas obligatorias» o «Hay columnas repetidas»**: compara las cabeceras con la plantilla.
-- **«Hoy no se puede importar»**: hoy está cerrado el inventario. Reabre el cierre si no está aprobado, o importa otro día.
+- **«Hoy no se puede importar»**: el último cierre tiene la fecha de hoy. Reabre el cierre si no está aprobado, o importa mañana.
 - **«No se ha podido guardar la importación»**: no se ha guardado nada. Vuelve a intentarlo dentro de un rato.
 
 [[action:filament.admin.resources.inventario.index|Ver el inventario|if=inventory:inventory.manage]]

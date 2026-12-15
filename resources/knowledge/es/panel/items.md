@@ -28,6 +28,11 @@ Debajo del título, una línea resume lo que muestra la lista con sus filtros y 
 
 En pantallas estrechas algunas columnas se ocultan: **Ver detalles**, en el menú **⋯** de cada fila, las muestra todas.
 
+## Importar y exportar la lista
+
+- **Importar** (con **Gestionar el inventario**) da de alta de una vez los bienes de una hoja de cálculo. Lo explica la guía «Importar el inventario desde una hoja de cálculo».
+- **Exportar** (con **Ver el inventario**; con solo **Gestionar el inventario** no aparece) descarga en `.xlsx` o `.csv` lo que muestra la lista, con sus filtros y su búsqueda. Lo explica la guía «Cerrar, aprobar, exportar e imprimir el inventario».
+
 ## Dar de alta un bien
 
 1. En la lista, pulsa **Crear bien**.
@@ -103,7 +108,7 @@ Las unidades con que se dio de alta no cambian: el historial guarda la diferenci
 Cuando el inventario se cierra a una fecha, lo copiado y lo que dice el inventario tienen que cuadrar. Desde ese momento, esté o no aprobado el cierre:
 
 - Las bajas, los traslados y los ajustes de recuento tienen que llevar una fecha posterior a la del cierre.
-- Un bien nuevo no puede llevar una **Fecha de adquisición** igual o anterior a la del cierre.
+- Un bien dado de alta a mano no puede llevar una **Fecha de adquisición** igual o anterior a la del cierre. La importación sí admite fechas anteriores.
 
 Si descubres tarde algo que pasó antes del cierre, anótalo con el día en que lo descubres y cuéntalo en la nota. Para un bien olvidado, deja la fecha de adquisición vacía o pon una posterior, y cuéntalo en las **Notas**. Si el cierre aún no está aprobado, también puedes reabrirlo, corregir y volver a cerrar: lo explica la guía de los cierres.
 
