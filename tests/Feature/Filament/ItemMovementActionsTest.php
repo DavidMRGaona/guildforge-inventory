@@ -254,6 +254,8 @@ final class ItemMovementActionsTest extends ModuleTestCase
         // Someone else retired units while the dialog was open: the service refuses what the form allowed
         $this->mock(ItemServiceInterface::class, static function (MockInterface $service): void {
             $service->shouldReceive('retire')->once()->andThrow(MovementRefusedException::because(MovementRefusal::UnitsOutOfRange));
+            // The list asks it whether each row may be deleted
+            $service->allows('isInAnyClosing')->andReturn(false);
         });
 
         Livewire::test(ListInventoryItems::class)

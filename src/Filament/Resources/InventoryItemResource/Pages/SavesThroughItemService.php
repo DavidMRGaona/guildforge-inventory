@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use Modules\Inventory\Domain\Exceptions\AcquisitionDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
+use Modules\Inventory\Filament\Support\ItemTexts;
 
 /**
  * What the create and edit pages share: the service's refusals shown on the form, never as an
@@ -32,7 +33,7 @@ trait SavesThroughItemService
             return $save();
         } catch (AcquisitionDateRefusedException $refused) {
             throw ValidationException::withMessages([
-                'data.acquired_on' => InventoryItemResource::text('validation.acquired_on.'.$refused->reason->value),
+                'data.acquired_on' => ItemTexts::dateRefusal('validation.acquired_on', $refused->reason),
             ]);
         } catch (CatalogueEntryNotFoundException|InvalidArgumentException) {
             Notification::make()

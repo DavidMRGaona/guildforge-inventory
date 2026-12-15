@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Support;
 
+use DateTimeImmutable;
 use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
+use Modules\Inventory\Application\Services\MovementDateRule;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
+use Modules\Inventory\Domain\Enums\DateRefusal;
 use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Enums\RetirementReason;
 use Modules\Inventory\Domain\ValueObjects\Money;
@@ -111,6 +114,20 @@ final class ItemTexts
         }
 
         return implode(' · ', $parts);
+    }
+
+    /**
+     * Why a date is refused, as a field or a notice says it: the acquisition date of an item
+     * (`validation.acquired_on`) or the day of a movement (`movements.validation.occurred_on`).
+     * A day refused by an approved closing names that closing's day.
+     */
+    public static function dateRefusal(string $group, DateRefusal $refusal): string
+    {
+        $closedThrough = $refusal === DateRefusal::ApprovedClosing ? app(MovementDateRule::class)->closedThrough() : null;
+
+        return self::text($group.'.'.$refusal->value, [
+            'date' => $closedThrough instanceof DateTimeImmutable ? $closedThrough->format('d/m/Y') : '',
+        ]);
     }
 
     /**

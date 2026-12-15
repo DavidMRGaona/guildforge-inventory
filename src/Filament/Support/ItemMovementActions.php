@@ -221,7 +221,8 @@ final class ItemMovementActions
     }
 
     /**
-     * The day it happened: today by default, never after today, as MovementDateRule allows it
+     * The day it happened: today by default, never after today nor on or before the last approved
+     * closing, as MovementDateRule allows it
      */
     private static function dateField(): DatePicker
     {
@@ -243,7 +244,7 @@ final class ItemMovementActions
                 $refusal = app(MovementDateRule::class)->refusal($date);
 
                 if ($refusal !== null) {
-                    $fail(self::text('validation.occurred_on.'.$refusal->value));
+                    $fail(ItemTexts::dateRefusal('movements.validation.occurred_on', $refusal));
                 }
             });
     }
@@ -263,7 +264,7 @@ final class ItemMovementActions
         } catch (MovementRefusedException $refused) {
             self::refuse($action, self::text('refusals.'.$refused->reason->value));
         } catch (MovementDateRefusedException $refused) {
-            self::refuse($action, self::text('validation.occurred_on.'.$refused->reason->value));
+            self::refuse($action, ItemTexts::dateRefusal('movements.validation.occurred_on', $refused->reason));
         } catch (ItemNotFoundException|CatalogueEntryNotFoundException|InvalidArgumentException) {
             self::refuse($action, self::text('refusals.not_saved'));
         }
