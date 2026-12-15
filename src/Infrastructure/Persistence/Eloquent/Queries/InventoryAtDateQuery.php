@@ -35,11 +35,7 @@ final readonly class InventoryAtDateQuery
     /** Movements that change what a closing copies of an item */
     private const array QUANTITY_TYPES = [MovementType::Retired, MovementType::CountAdjusted];
 
-    /**
-     * @param  bool  $lock  locks the rows of the items read until the surrounding transaction
-     *                      ends, so no movement is written and no item deleted meanwhile
-     */
-    public function at(DateTimeImmutable $day, bool $lock = false): InventoryAtDateDTO
+    public function at(DateTimeImmutable $day): InventoryAtDateDTO
     {
         $date = $day->format('Y-m-d');
 
@@ -50,10 +46,6 @@ final readonly class InventoryAtDateQuery
                 ->orWhereDate('acquired_on', '<=', $date))
             ->orderBy('name')
             ->orderBy('id');
-
-        if ($lock) {
-            $query->lockForUpdate();
-        }
 
         $items = $query->get();
         $later = $this->laterMovements($date);

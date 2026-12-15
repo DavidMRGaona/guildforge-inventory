@@ -38,6 +38,7 @@ use Modules\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use Modules\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\InventoryWriteLock;
 
 final readonly class ItemService implements ItemServiceInterface
 {
@@ -51,6 +52,7 @@ final readonly class ItemService implements ItemServiceInterface
         private TimezoneServiceInterface $timezones,
         private MediaFileReleaserInterface $releaser,
         private ClosingRepositoryInterface $closings,
+        private InventoryWriteLock $writeLock,
     ) {}
 
     public function create(NewItemDTO $data, ?string $actorId): InventoryItem
@@ -65,6 +67,10 @@ final readonly class ItemService implements ItemServiceInterface
         $item = InventoryItem::acquire(Str::uuid7()->toString(), $details, $data->locationId, $data->initialQuantity, $actorId);
 
         DB::transaction(function () use ($item, $actorId): void {
+            // Checked again with no closing made meanwhile: one made since the first check refuses it
+            $this->writeLock->forNewItem($item->details->categoryId);
+            $this->assertAcquisitionDateAllowed($this->acquisitionDates->refusal($item->details->acquiredOn));
+
             $this->items->save($item);
             $this->movements->record(Movement::acquired(
                 Str::uuid7()->toString(),
@@ -87,7 +93,7 @@ final readonly class ItemService implements ItemServiceInterface
             $previousImage = $item->details->imagePublicId;
 
             // Only a new date is checked, and only never after today: correcting it is always
-            // allowed, since an approved closing keeps the copy it made
+            // allowed, since a closing keeps the copy it made
             if ($details->acquiredOn?->format('Y-m-d') !== $item->details->acquiredOn?->format('Y-m-d')) {
                 $this->assertAcquisitionDateAllowed($this->acquisitionDates->correctionRefusal($details->acquiredOn));
             }
@@ -125,6 +131,7 @@ final readonly class ItemService implements ItemServiceInterface
 
         return DB::transaction(function () use ($id, $data, $reason, $occurredOn, $actorId): InventoryItem {
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            $this->assertMovementDateAllowed($occurredOn);
             // Checked against the units in force now, under the lock, whatever the form offered
             $item->retire($data->units, $data->everyUnitConfirmed);
             $movement = Movement::retired(Str::uuid7()->toString(), $item->id, $data->units, $reason, $occurredOn, $data->note, $actorId);
@@ -142,6 +149,7 @@ final readonly class ItemService implements ItemServiceInterface
 
         return DB::transaction(function () use ($id, $data, $occurredOn, $actorId): InventoryItem {
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            $this->assertMovementDateAllowed($occurredOn);
             $from = $this->locations->find($item->locationId) ?? throw CatalogueEntryNotFoundException::withId($item->locationId);
             $item->relocate($data->locationId);
             $to = $this->locations->find($data->locationId) ?? throw CatalogueEntryNotFoundException::withId($data->locationId);
@@ -161,6 +169,7 @@ final readonly class ItemService implements ItemServiceInterface
 
         return DB::transaction(function () use ($id, $data, $occurredOn, $actorId): InventoryItem {
             $item = $this->items->findForUpdate($id) ?? throw ItemNotFoundException::withId($id);
+            $this->assertMovementDateAllowed($occurredOn);
             $difference = $item->adjustCount($data->quantity);
             $movement = Movement::countAdjusted(Str::uuid7()->toString(), $item->id, $difference, $occurredOn, $data->note, $actorId);
 
@@ -232,7 +241,8 @@ final readonly class ItemService implements ItemServiceInterface
 
     /**
      * The day a retirement, relocation or count adjustment happened, as MovementDateRule allows
-     * it: never after today, and after the last approved closing
+     * it: never after today, and after the last closing. Checked first, and again once the item
+     * is locked (assertMovementDateAllowed), when no closing can be made until this one ends
      *
      * @throws MovementDateRefusedException
      * @throws InvalidArgumentException when it is not a date written as Y-m-d
@@ -240,13 +250,21 @@ final readonly class ItemService implements ItemServiceInterface
     private function movementDate(string $day): DateTimeImmutable
     {
         $date = $this->date($day) ?? throw new InvalidArgumentException('A movement needs a date');
-        $refusal = $this->movementDates->refusal($date);
+        $this->assertMovementDateAllowed($date);
+
+        return $date;
+    }
+
+    /**
+     * @throws MovementDateRefusedException
+     */
+    private function assertMovementDateAllowed(DateTimeImmutable $occurredOn): void
+    {
+        $refusal = $this->movementDates->refusal($occurredOn);
 
         if ($refusal instanceof DateRefusal) {
             throw MovementDateRefusedException::because($refusal);
         }
-
-        return $date;
     }
 
     /**

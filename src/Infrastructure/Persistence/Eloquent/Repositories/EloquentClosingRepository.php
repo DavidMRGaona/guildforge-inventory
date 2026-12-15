@@ -104,6 +104,13 @@ final readonly class EloquentClosingRepository implements ClosingRepositoryInter
         return $closing instanceof InventoryClosingModel ? $this->day($closing->closed_on) : null;
     }
 
+    public function lastClosedOn(): ?DateTimeImmutable
+    {
+        $closing = InventoryClosingModel::query()->orderByDesc('closed_on')->first();
+
+        return $closing instanceof InventoryClosingModel ? $this->day($closing->closed_on) : null;
+    }
+
     public function anyUnapproved(): bool
     {
         return InventoryClosingModel::query()->where('status', ClosingStatus::Closed->value)->exists();

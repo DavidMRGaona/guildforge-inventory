@@ -17,6 +17,7 @@ use Modules\Inventory\Domain\Enums\ClosingRefusal;
 use Modules\Inventory\Domain\Exceptions\ClosingNotFoundException;
 use Modules\Inventory\Domain\Exceptions\ClosingRefusedException;
 use Modules\Inventory\Domain\Repositories\ClosingRepositoryInterface;
+use Modules\Inventory\Infrastructure\Persistence\Eloquent\InventoryWriteLock;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Queries\InventoryAtDateQuery;
 
 final readonly class ClosingService implements ClosingServiceInterface
@@ -25,6 +26,7 @@ final readonly class ClosingService implements ClosingServiceInterface
         private ClosingRepositoryInterface $closings,
         private InventoryAtDateQuery $inventoryAtDate,
         private TimezoneServiceInterface $timezones,
+        private InventoryWriteLock $writeLock,
     ) {}
 
     public function refusal(string $label, string $closedOn): ?ClosingRefusal
@@ -81,14 +83,16 @@ final readonly class ClosingService implements ClosingServiceInterface
         $day = $this->date($closedOn);
 
         return DB::transaction(function () use ($label, $day, $actorId): Closing {
+            // First: no movement written, item deleted or item added until it is stored, and none
+            // waiting now. They check their dates again under these locks, so they see it after
+            $this->writeLock->forClosing();
             $refusal = $this->refusal($label, $day->format('Y-m-d'));
 
             if ($refusal instanceof ClosingRefusal) {
                 throw ClosingRefusedException::because($refusal);
             }
 
-            // The items locked while copied: no movement is written and no item deleted meanwhile
-            $inventory = $this->inventoryAtDate->at($day, lock: true);
+            $inventory = $this->inventoryAtDate->at($day);
             $closing = Closing::close(Str::uuid7()->toString(), $label, $day, $actorId, $inventory->items);
             // One written meanwhile is stopped by the unique indexes and refused the same way
             $this->closings->add($closing, $inventory->items);

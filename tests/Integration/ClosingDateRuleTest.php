@@ -24,12 +24,15 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Tests\Support\CreatesInventoryClosings;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\ModuleTestCase;
 
 /**
- * What an approved closing means for the rest of the inventory: no retirement, relocation or
- * count adjustment dated on or before its day, no item added by hand acquired then, and no item
- * that was in a closing deleted. Correcting an item's acquisition date is always allowed.
+ * What a closing means for the rest of the inventory, from the moment it is closed and whether
+ * approved or not: no retirement, relocation or count adjustment dated on or before its day, no
+ * item added by hand acquired then, and no item that was in a closing deleted. Recording
+ * something earlier needs the closing reopened. Correcting an item's acquisition date is always
+ * allowed.
  */
 final class ClosingDateRuleTest extends ModuleTestCase
 {
@@ -53,33 +56,46 @@ final class ClosingDateRuleTest extends ModuleTestCase
         $this->location = $this->aLocation();
     }
 
-    public function test_a_movement_is_dated_after_the_last_approved_closing(): void
+    public function test_a_movement_is_dated_after_the_last_closing_approved_or_not(): void
     {
         $rule = app(MovementDateRule::class);
+        // Read anew each time: the rule asks the closings on every call
+        $closedThrough = static fn (): ?string => $rule->closedThrough()?->format('Y-m-d');
         $this->assertNull($rule->refusal($this->day('2025-12-31')));
+        $this->assertNull($closedThrough());
 
         $this->anApprovedClosing('2024-12-31');
-        $this->anApprovedClosing('2025-12-31');
+        $this->assertSame('2024-12-31', $closedThrough());
+
+        // Closed, not approved yet: it already holds
+        $this->aClosing(['closed_on' => '2025-12-31', 'label' => 'Ejercicio 2025']);
 
         foreach (['2025-12-31', '2025-01-10'] as $day) {
-            $this->assertSame(DateRefusal::ApprovedClosing, $rule->refusal($this->day($day)), $day);
+            $this->assertSame(DateRefusal::Closed, $rule->refusal($this->day($day)), $day);
         }
         $this->assertNull($rule->refusal($this->day('2026-01-01')));
         $this->assertSame(DateRefusal::Future, $rule->refusal($this->day('2026-06-16')));
-        $this->assertSame('2025-12-31', $rule->closedThrough()?->format('Y-m-d'));
+        $this->assertSame('2025-12-31', $closedThrough());
     }
 
-    public function test_a_closing_still_waiting_for_approval_restricts_no_date(): void
+    public function test_reopening_the_closing_takes_its_day_back(): void
     {
-        $this->aClosing(['closed_on' => '2026-03-31', 'label' => 'Primer trimestre']);
+        $this->anItem();
+        $closings = app(ClosingServiceInterface::class);
+        $closing = $closings->close('Ejercicio 2025', '2025-12-31', null);
+        $rule = app(MovementDateRule::class);
+        $this->assertSame(DateRefusal::Closed, $rule->refusal($this->day('2025-12-31')));
 
-        $this->assertNull(app(MovementDateRule::class)->refusal($this->day('2026-03-01')));
-        $this->assertNull(app(MovementDateRule::class)->closedThrough());
+        $closings->reopen($closing->id);
+
+        $this->assertNull($rule->refusal($this->day('2025-12-31')));
+        $this->assertNull($rule->closedThrough());
     }
 
-    public function test_retiring_relocating_and_adjusting_are_refused_on_or_before_the_approved_closing(): void
+    #[DataProvider('closingStatuses')]
+    public function test_retiring_relocating_and_adjusting_are_refused_on_or_before_the_closing(string $status): void
     {
-        $this->anApprovedClosing('2025-12-31');
+        $this->aClosingThat($status, '2025-12-31');
         $store = $this->aLocation('Almacén', 2);
         $item = $this->anItem(['quantity' => 4]);
         $items = app(ItemServiceInterface::class);
@@ -95,7 +111,7 @@ final class ClosingDateRuleTest extends ModuleTestCase
                 $call('2025-12-31');
                 $this->fail($name.' should be refused');
             } catch (MovementDateRefusedException $refused) {
-                $this->assertSame(DateRefusal::ApprovedClosing, $refused->reason, $name);
+                $this->assertSame(DateRefusal::Closed, $refused->reason, $name);
             }
         }
 
@@ -108,9 +124,10 @@ final class ClosingDateRuleTest extends ModuleTestCase
         $this->assertSame(3, InventoryMovementModel::query()->count());
     }
 
-    public function test_an_item_added_by_hand_is_acquired_after_the_approved_closing_or_on_an_unknown_day(): void
+    #[DataProvider('closingStatuses')]
+    public function test_an_item_added_by_hand_is_acquired_after_the_closing_or_on_an_unknown_day(string $status): void
     {
-        $this->anApprovedClosing('2025-12-31');
+        $this->aClosingThat($status, '2025-12-31');
         $items = app(ItemServiceInterface::class);
 
         foreach (['2025-12-31', '2024-05-01'] as $day) {
@@ -118,7 +135,7 @@ final class ClosingDateRuleTest extends ModuleTestCase
                 $items->create($this->newItem($this->category->id, $this->location->id, 2, ['acquiredOn' => $day]), null);
                 $this->fail('An acquisition on '.$day.' should be refused');
             } catch (AcquisitionDateRefusedException $refused) {
-                $this->assertSame(DateRefusal::ApprovedClosing, $refused->reason);
+                $this->assertSame(DateRefusal::Closed, $refused->reason);
             }
         }
 
@@ -129,9 +146,10 @@ final class ClosingDateRuleTest extends ModuleTestCase
         $this->assertSame(2, InventoryItemModel::query()->count());
     }
 
-    public function test_an_item_of_unknown_date_is_added_even_when_today_was_closed_and_approved(): void
+    #[DataProvider('closingStatuses')]
+    public function test_an_item_of_unknown_date_is_added_even_when_today_is_closed(string $status): void
     {
-        $this->anApprovedClosing('2026-06-15');
+        $this->aClosingThat($status, '2026-06-15');
 
         app(ItemServiceInterface::class)->create($this->newItem($this->category->id, $this->location->id), null);
 
@@ -140,9 +158,21 @@ final class ClosingDateRuleTest extends ModuleTestCase
         $this->assertSame('2026-06-15', $movement->occurred_on->format('Y-m-d'));
     }
 
-    public function test_correcting_the_acquisition_date_is_always_allowed_but_never_in_the_future(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function closingStatuses(): array
     {
-        $this->anApprovedClosing('2025-12-31');
+        return [
+            'waiting for approval' => ['closed'],
+            'approved' => ['approved'],
+        ];
+    }
+
+    #[DataProvider('closingStatuses')]
+    public function test_correcting_the_acquisition_date_is_always_allowed_but_never_in_the_future(string $status): void
+    {
+        $this->aClosingThat($status, '2025-12-31');
         $item = $this->anItem(['acquired_on' => '2026-02-01']);
         $items = app(ItemServiceInterface::class);
 
@@ -164,7 +194,7 @@ final class ClosingDateRuleTest extends ModuleTestCase
         $this->assertNull($rule->correctionRefusal($this->day('2024-06-01')));
         $this->assertNull($rule->correctionRefusal(null));
         $this->assertSame(DateRefusal::Future, $rule->correctionRefusal($this->day('2026-06-16')));
-        $this->assertSame(DateRefusal::ApprovedClosing, $rule->refusal($this->day('2024-06-01')));
+        $this->assertSame(DateRefusal::Closed, $rule->refusal($this->day('2024-06-01')));
         $this->assertNull($rule->refusal(null));
     }
 
@@ -228,6 +258,17 @@ final class ClosingDateRuleTest extends ModuleTestCase
             $key = 'inventory::messages.items.delete_in_closing';
             $this->assertNotSame($key, __($key), $locale.': '.$key);
         }
+    }
+
+    private function aClosingThat(string $status, string $closedOn): void
+    {
+        if ($status === 'approved') {
+            $this->anApprovedClosing($closedOn);
+
+            return;
+        }
+
+        $this->aClosing(['closed_on' => $closedOn, 'label' => 'Cierre '.$closedOn]);
     }
 
     private function day(string $day): DateTimeImmutable

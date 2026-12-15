@@ -22,7 +22,6 @@ use Livewire\Component;
 use Modules\Inventory\Application\DTOs\ApprovalDTO;
 use Modules\Inventory\Application\DTOs\ClosingPreviewDTO;
 use Modules\Inventory\Application\Services\ClosingServiceInterface;
-use Modules\Inventory\Application\Services\MovementDateRule;
 use Modules\Inventory\Domain\Entities\Closing;
 use Modules\Inventory\Domain\Enums\ClosingRefusal;
 use Modules\Inventory\Domain\Exceptions\ClosingNotFoundException;
@@ -95,7 +94,7 @@ final class ClosingActions
                                 $refusal = app(ClosingServiceInterface::class)->dateRefusal($day);
 
                                 if ($refusal !== null) {
-                                    $fail(ClosingTexts::refusal($refusal, app(MovementDateRule::class)->closedThrough()));
+                                    $fail(ClosingTexts::refusal($refusal, app(ClosingRepositoryInterface::class)->lastApprovedClosedOn()));
                                 }
                             }),
                     ]),
@@ -117,7 +116,7 @@ final class ClosingActions
                         is_string($actor) ? $actor : null,
                     );
                 } catch (ClosingRefusedException $refused) {
-                    self::refuse($action, ClosingTexts::refusal($refused->reason, app(MovementDateRule::class)->closedThrough()));
+                    self::refuse($action, ClosingTexts::refusal($refused->reason, app(ClosingRepositoryInterface::class)->lastApprovedClosedOn()));
                 } catch (InvalidArgumentException) {
                     self::refuse($action, self::text('refusals.not_saved'));
                 }

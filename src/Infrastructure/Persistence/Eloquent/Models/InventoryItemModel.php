@@ -111,6 +111,16 @@ final class InventoryItemModel extends Model
     }
 
     /**
+     * What the closings copied of it: an item with any is never deleted
+     *
+     * @return HasMany<InventoryClosingItemModel, $this>
+     */
+    public function closingCopies(): HasMany
+    {
+        return $this->hasMany(InventoryClosingItemModel::class, 'item_id');
+    }
+
+    /**
      * Items with any unit in force
      *
      * @param  Builder<self>  $query

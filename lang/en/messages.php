@@ -127,7 +127,7 @@ return [
         'validation' => [
             'acquired_on' => [
                 'future' => 'The acquisition date cannot be later than today.',
-                'approved_closing' => 'The acquisition date must be later than the last approved closing (:date). If the item was forgotten then, leave it empty or set a later one and explain it in the notes.',
+                'closed' => 'The inventory is closed as of :date: the acquisition date must be later. If that closing is not approved yet, it can be reopened; otherwise leave the date empty or set a later one and explain it in the notes.',
             ],
             'amount' => 'Write an amount of euros without a sign, with two decimals at most (for example, 12.50).',
             'not_saved' => 'Not saved: check the data, the category or the location may no longer exist.',
@@ -215,7 +215,7 @@ return [
             'validation' => [
                 'occurred_on' => [
                     'future' => 'The date cannot be later than today.',
-                    'approved_closing' => 'The date must be later than the last approved closing (:date): anything found late is recorded on the day it is found, and the note explains it.',
+                    'closed' => 'The inventory is closed as of :date: the date must be later. If that closing is not approved yet, it can be reopened to record this; otherwise record it on the day it is found and explain it in the note.',
                 ],
             ],
             'refusals' => [

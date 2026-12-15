@@ -19,7 +19,7 @@ final readonly class AcquisitionDateRule
     ) {}
 
     /**
-     * An item added by hand: never after today, and after the last approved closing. One
+     * An item added by hand: never after today, and after the last closing, approved or not. One
      * forgotten then is added with an unknown date or a later one, and its notes tell.
      */
     public function refusal(?DateTimeImmutable $acquiredOn): ?DateRefusal
@@ -28,8 +28,8 @@ final readonly class AcquisitionDateRule
     }
 
     /**
-     * Correcting the date of an item that exists: only never after today. The approved closings
-     * keep the copy they made, so correcting it is always allowed.
+     * Correcting the date of an item that exists: only never after today. The closings keep the
+     * copy they made, so correcting it is always allowed.
      */
     public function correctionRefusal(?DateTimeImmutable $acquiredOn): ?DateRefusal
     {

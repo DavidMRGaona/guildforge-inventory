@@ -29,7 +29,7 @@ interface ItemServiceInterface
     /**
      * Adds the item with every unit in force and records its acquisition, dated on the acquisition
      * date or, when unknown, on today in the display zone. A known date is never after today nor
-     * on or before the last approved closing; an unknown one is always allowed.
+     * on or before the last closing, approved or not; an unknown one is always allowed.
      *
      * @throws AcquisitionDateRefusedException
      * @throws CatalogueEntryNotFoundException when the category or the location does not exist
@@ -58,7 +58,7 @@ interface ItemServiceInterface
      *
      * @throws ItemNotFoundException
      * @throws MovementRefusedException
-     * @throws MovementDateRefusedException after today or on or before the last approved closing
+     * @throws MovementDateRefusedException after today or on or before the last closing
      * @throws InvalidArgumentException when the reason or the date is malformed, or the note too long
      */
     public function retire(string $id, RetirementDTO $data, ?string $actorId): InventoryItem;

@@ -44,6 +44,11 @@ interface ClosingRepositoryInterface
     public function lastApprovedClosedOn(): ?DateTimeImmutable;
 
     /**
+     * The day of the last closing, approved or still waiting for approval, if there is any
+     */
+    public function lastClosedOn(): ?DateTimeImmutable;
+
+    /**
      * Whether a closing waits for approval
      */
     public function anyUnapproved(): bool;

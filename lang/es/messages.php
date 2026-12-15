@@ -127,7 +127,7 @@ return [
         'validation' => [
             'acquired_on' => [
                 'future' => 'La fecha de adquisición no puede ser posterior a hoy.',
-                'approved_closing' => 'La fecha de adquisición tiene que ser posterior al último cierre aprobado (:date). Si el bien se olvidó entonces, déjala vacía o pon una posterior y cuéntalo en las notas.',
+                'closed' => 'El inventario está cerrado a :date: la fecha de adquisición tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir; si no, deja la fecha vacía o pon una posterior y cuéntalo en las notas.',
             ],
             'amount' => 'Escribe un importe en euros sin signo, con dos decimales como mucho (por ejemplo, 12,50).',
             'not_saved' => 'No se ha guardado: revisa los datos, puede que la categoría o la ubicación ya no exista.',
@@ -215,7 +215,7 @@ return [
             'validation' => [
                 'occurred_on' => [
                     'future' => 'La fecha no puede ser posterior a hoy.',
-                    'approved_closing' => 'La fecha tiene que ser posterior al último cierre aprobado (:date): lo que se descubra tarde se anota con el día en que se descubre y la nota lo explica.',
+                    'closed' => 'El inventario está cerrado a :date: la fecha tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir para anotarlo; si no, anótalo con el día en que se descubre y explícalo en la nota.',
                 ],
             ],
             'refusals' => [
