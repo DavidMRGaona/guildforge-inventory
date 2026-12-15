@@ -23,6 +23,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -41,6 +42,7 @@ use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Exceptions\ItemInClosingException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
 use Modules\Inventory\Domain\ValueObjects\Barcode;
+use Modules\Inventory\Domain\ValueObjects\CentsSum;
 use Modules\Inventory\Domain\ValueObjects\ItemDetails;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Filament\Media\InventoryItemPhotoMediaSource;
@@ -201,7 +203,8 @@ final class InventoryItemResource extends BaseResource
                         ->rule(static fn (?Model $record): Closure => self::acquisitionDateRule($record)),
 
                     self::amountInput('unit_value')
-                        ->helperText(self::text('helpers.unit_value')),
+                        ->helperText(self::text('helpers.unit_value'))
+                        ->rule(static fn (Get $get, ?Model $record): Closure => self::totalValueRule($get, $record)),
 
                     TextInput::make('voucher_reference')
                         ->label(self::text('fields.voucher_reference'))
@@ -274,7 +277,8 @@ final class InventoryItemResource extends BaseResource
                     ->label(self::text('fields.total_value'))
                     ->state(static fn (InventoryItemModel $record): string => $record->unit_value === null
                         ? ItemTexts::storedMoney(null)
-                        : ItemTexts::storedMoney(Money::fromDecimal($record->unit_value)->times($record->quantity)->toDecimal()))
+                        // Never fails, whatever a row written around the module holds
+                        : ItemTexts::sum(CentsSum::product(Money::fromDecimal($record->unit_value)->cents, $record->quantity)))
                     ->visibleFrom('sm'),
 
                 TextColumn::make('condition')
@@ -512,6 +516,38 @@ final class InventoryItemResource extends BaseResource
      * it, so a value the browser takes as a number but is no amount («.5», «+5», «-0») is refused
      * on the field
      */
+    /**
+     * The units times the unit value are never worth more than an amount holds: the units being
+     * acquired when creating, those in force when editing. The service checks it again under the
+     * item's lock, so units adjusted meanwhile count.
+     */
+    private static function totalValueRule(Get $get, ?Model $record): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+            $amount = ItemFormData::amount($value);
+            $units = $record instanceof InventoryItemModel ? $record->quantity : self::units($get('initial_quantity'));
+
+            if ($amount === null || $units === null || ! Money::isDecimal($amount)) {
+                // Malformed amounts and units are their own fields' to refuse
+                return;
+            }
+
+            if (! Money::fromDecimal($amount)->fitsTimes($units)) {
+                $fail(ItemTexts::unitValueTooHigh($units));
+            }
+        };
+    }
+
+    /**
+     * The units typed, when they are a whole number the field accepts
+     */
+    private static function units(mixed $value): ?int
+    {
+        $units = filter_var($value, FILTER_VALIDATE_INT);
+
+        return is_int($units) && $units >= 1 && $units <= self::MAX_UNITS ? $units : null;
+    }
+
     private static function amountInput(string $name): TextInput
     {
         return TextInput::make($name)

@@ -205,13 +205,13 @@ final class ItemImportRowParser
 
     /**
      * The value of one unit, when the item's total (times its quantity) still fits in an amount:
-     * compared by division, so no product is ever computed past what an integer holds
+     * the rule the form and the item itself follow (Money::fitsTimes)
      */
     private function unitValue(?int $quantity): ?Money
     {
         $value = $this->amount(ImportColumn::UnitValue);
 
-        if ($value instanceof Money && $quantity !== null && $value->cents > intdiv(Money::MAX_CENTS, $quantity)) {
+        if ($value instanceof Money && $quantity !== null && ! $value->fitsTimes($quantity)) {
             $this->refuse(ImportColumn::UnitValue, ImportProblem::AmountTooHigh);
 
             return null;

@@ -7,12 +7,15 @@ namespace Modules\Inventory\Infrastructure\Persistence\Eloquent\Queries;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Expression;
 use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
-use Modules\Inventory\Domain\ValueObjects\Money;
+use Modules\Inventory\Domain\ValueObjects\CentsSum;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 
 /**
  * The totals of the items a query finds (the list's, with its filters and search), in one query.
- * The value is summed in whole cents, so SQLite's floating point never shows in it.
+ * The value is summed in whole cents, so SQLite's floating point never shows in it. Each item is
+ * worth at most Money::MAX_CENTS, so its row fits in a bigint; PostgreSQL adds bigints as
+ * numeric, which is read as text through CentsSum: a sum past what an integer holds is out of
+ * range, never cut.
  */
 final readonly class InventoryTotalsQuery
 {
@@ -36,7 +39,7 @@ final readonly class InventoryTotalsQuery
         return new InventoryTotalsDTO(
             items: $this->integer($row->items ?? 0),
             units: $this->integer($row->units ?? 0),
-            value: Money::fromCents($this->integer($row->cents ?? 0)),
+            value: CentsSum::fromDatabase($row->cents ?? 0)->money(),
             unvalued: $this->integer($row->unvalued ?? 0),
         );
     }

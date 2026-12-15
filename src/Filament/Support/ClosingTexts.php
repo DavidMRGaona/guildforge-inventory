@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
 use Modules\Inventory\Domain\Enums\ClosingRefusal;
 use Modules\Inventory\Domain\Enums\ClosingStatus;
+use Modules\Inventory\Domain\ValueObjects\CentsSum;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
@@ -44,17 +45,18 @@ final class ClosingTexts
     }
 
     /**
-     * An amount kept in cents, «1.234,50 €»
+     * An amount kept in cents, «1.234,50 €»; «Sin valorar» when there is none
      */
     public static function cents(mixed $cents): string
     {
-        return is_numeric($cents) ? ItemTexts::money(Money::fromCents((int) $cents)) : ItemTexts::storedMoney(null);
+        return $cents === null ? ItemTexts::storedMoney(null) : ItemTexts::sum(CentsSum::fromDatabase($cents));
     }
 
     /**
-     * «3 bienes · 9 unidades · Valor: 91,00 € · 1 sin valorar»
+     * «3 bienes · 9 unidades · Valor: 91,00 € · 1 sin valorar»; «Valor: Fuera de rango» for a
+     * value past what an integer of cents holds
      */
-    public static function totals(int $items, int $units, Money $value, int $unvalued): string
+    public static function totals(int $items, int $units, ?Money $value, int $unvalued): string
     {
         return ItemTexts::totals(new InventoryTotalsDTO($items, $units, $value, $unvalued));
     }
@@ -80,7 +82,7 @@ final class ClosingTexts
 
     /**
      * The copy of the items by category, in order of category and name, each with its lines
-     * and the group's subtotal
+     * and the group's subtotal, added up through CentsSum so it never fails, whatever was stored
      *
      * @return list<array{category: string, items: list<array{name: string, units: string, value: string, details: list<string>}>, subtotal: string}>
      */
@@ -89,7 +91,7 @@ final class ClosingTexts
         $groups = [];
 
         foreach ($closing->items()->orderBy('category_name')->orderBy('name')->orderBy('id')->get()->groupBy('category_name') as $category => $items) {
-            $value = Money::zero();
+            $value = CentsSum::zero();
             $units = 0;
             $unvalued = 0;
             $lines = [];
@@ -101,7 +103,7 @@ final class ClosingTexts
                 if ($item->total_value_cents === null) {
                     $unvalued++;
                 } else {
-                    $value = $value->plus(Money::fromCents($item->total_value_cents));
+                    $value = $value->plus($item->total_value_cents);
                 }
 
                 $lines[] = [
@@ -115,7 +117,7 @@ final class ClosingTexts
             $groups[] = [
                 'category' => (string) $category,
                 'items' => $lines,
-                'subtotal' => self::text('items.subtotal', ['category' => (string) $category]).': '.self::totals(count($lines), $units, $value, $unvalued),
+                'subtotal' => self::text('items.subtotal', ['category' => (string) $category]).': '.self::totals(count($lines), $units, $value->money(), $unvalued),
             ];
         }
 

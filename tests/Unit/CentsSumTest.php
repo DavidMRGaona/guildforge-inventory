@@ -58,4 +58,29 @@ final class CentsSumTest extends TestCase
         $this->assertSame(30, CentsSum::zero()->plus(10)->plusSum(CentsSum::zero()->plus(20))->cents);
         $this->assertFalse(CentsSum::zero()->plus(PHP_INT_MAX)->plusSum(CentsSum::zero()->plus(1))->isKnown());
     }
+
+    public function test_a_sum_read_from_the_database_is_kept_exactly(): void
+    {
+        $this->assertSame(0, CentsSum::fromDatabase(0)->cents);
+        $this->assertSame(1257, CentsSum::fromDatabase(1257)->cents);
+        // PostgreSQL answers sums of bigints as numeric, read as text
+        $this->assertSame(1257, CentsSum::fromDatabase('1257')->cents);
+        $this->assertSame(PHP_INT_MAX, CentsSum::fromDatabase((string) PHP_INT_MAX)->cents);
+        $this->assertSame(5, CentsSum::fromDatabase('0005')->cents);
+    }
+
+    public function test_a_sum_from_the_database_past_what_an_integer_holds_is_out_of_range_never_cut(): void
+    {
+        $this->assertFalse(CentsSum::fromDatabase('9223372036854775808')->isKnown());
+        $this->assertFalse(CentsSum::fromDatabase('18000000000000000000')->isKnown());
+    }
+
+    public function test_a_sum_from_the_database_that_is_not_whole_cents_is_out_of_range(): void
+    {
+        $this->assertFalse(CentsSum::fromDatabase(1.8e19)->isKnown());
+        $this->assertFalse(CentsSum::fromDatabase('12.5')->isKnown());
+        $this->assertFalse(CentsSum::fromDatabase('-3')->isKnown());
+        $this->assertFalse(CentsSum::fromDatabase(-3)->isKnown());
+        $this->assertFalse(CentsSum::fromDatabase(null)->isKnown());
+    }
 }

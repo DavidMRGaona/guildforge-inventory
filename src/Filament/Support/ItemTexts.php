@@ -7,10 +7,12 @@ namespace Modules\Inventory\Filament\Support;
 use DateTimeImmutable;
 use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
 use Modules\Inventory\Application\Services\MovementDateRule;
+use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\AcquisitionType;
 use Modules\Inventory\Domain\Enums\DateRefusal;
 use Modules\Inventory\Domain\Enums\ItemCondition;
 use Modules\Inventory\Domain\Enums\RetirementReason;
+use Modules\Inventory\Domain\ValueObjects\CentsSum;
 use Modules\Inventory\Domain\ValueObjects\Money;
 
 /**
@@ -87,6 +89,57 @@ final class ItemTexts
     }
 
     /**
+     * A total in cents, «1.234,50 €», or «Fuera de rango» past what an integer holds
+     */
+    public static function sum(CentsSum $sum): string
+    {
+        $money = $sum->money();
+
+        return $money instanceof Money ? self::money($money) : self::outOfRange();
+    }
+
+    /**
+     * Why a unit value is refused for that many units: the most each may be worth, and the most
+     * an item may be worth (Money::MAX_CENTS)
+     */
+    public static function unitValueTooHigh(int $units): string
+    {
+        return trans_choice('inventory::messages.items.validation.unit_value_too_high', $units, [
+            'units' => self::count($units),
+            'max' => self::money(Money::largestFitting(max(1, $units))),
+            'total' => self::money(Money::fromCents(Money::MAX_CENTS)),
+        ]);
+    }
+
+    /**
+     * Why a count is refused at that unit value: the most units an item worth that much may hold
+     */
+    public static function quantityTooHigh(Money $unitValue): string
+    {
+        return self::text('movements.validation.quantity_too_high', [
+            'value' => self::money($unitValue),
+            'max' => self::count(InventoryItem::maxUnitsFor($unitValue)),
+            'total' => self::money(Money::fromCents(Money::MAX_CENTS)),
+        ]);
+    }
+
+    /**
+     * A number of units with the thousands separator of the language shown, «100.000»
+     */
+    public static function count(int $units): string
+    {
+        return number_format($units, 0, '', self::text('money_thousands'));
+    }
+
+    /**
+     * What a total past what an integer of cents holds reads as: told, never cut
+     */
+    public static function outOfRange(): string
+    {
+        return (string) __('inventory::messages.export.out_of_range');
+    }
+
+    /**
      * An amount as stored ("1234.50"), or «Sin valorar» when there is none
      */
     public static function storedMoney(mixed $stored): string
@@ -106,7 +159,7 @@ final class ItemTexts
         ];
 
         if ($totals->valued() > 0) {
-            $parts[] = self::text('totals.value', ['value' => self::money($totals->value)]);
+            $parts[] = self::text('totals.value', ['value' => $totals->value instanceof Money ? self::money($totals->value) : self::outOfRange()]);
         }
 
         if ($totals->unvalued > 0) {

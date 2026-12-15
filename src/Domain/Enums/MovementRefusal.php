@@ -29,4 +29,7 @@ enum MovementRefusal: string
 
     /** No unit left is a retirement, never a count adjustment */
     case CountToZero = 'count_to_zero';
+
+    /** An item holds at most InventoryItem::MAX_UNITS units */
+    case CountTooHigh = 'count_too_high';
 }

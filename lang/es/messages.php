@@ -133,6 +133,7 @@ return [
             ],
             'amount' => 'Escribe un importe en euros sin signo, con dos decimales como mucho (por ejemplo, 12,50).',
             'barcode' => 'No es un código de barras válido (EAN-13, EAN-8, UPC-A o ISBN): revisa los dígitos.',
+            'unit_value_too_high' => '{1} Con :units unidad, el valor por unidad puede ser como mucho :max.|[2,*] Con :units unidades, el valor por unidad puede ser como mucho :max: entre todas no pueden pasar de :total.',
             'not_saved' => 'No se ha guardado: revisa los datos, puede que la categoría o la ubicación ya no exista.',
         ],
         'barcode' => [
@@ -256,6 +257,7 @@ return [
                     'future' => 'La fecha no puede ser posterior a hoy.',
                     'closed' => 'El inventario está cerrado a :date: la fecha tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir para anotarlo; si no, anótalo con el día en que se descubre y explícalo en la nota.',
                 ],
+                'quantity_too_high' => 'Con un valor por unidad de :value, el bien puede tener como mucho :max unidades: entre todas no pueden pasar de :total.',
             ],
             'refusals' => [
                 'nothing_in_force' => 'Este bien ya está dado de baja del todo.',
@@ -264,6 +266,7 @@ return [
                 'same_location' => 'El bien ya está en esa ubicación.',
                 'count_unchanged' => 'Es la cantidad que ya consta: no hay nada que ajustar.',
                 'count_to_zero' => 'Si no queda ninguna unidad, da el bien de baja.',
+                'count_too_high' => 'Un bien tiene como mucho :max unidades.',
                 'every_unit_unconfirmed' => 'Se darían de baja todas las unidades que quedan: marca la casilla para confirmarlo.',
                 'not_saved' => 'No se ha guardado: revisa los datos, puede que el bien o la ubicación ya no exista.',
             ],
@@ -365,6 +368,7 @@ return [
             'approved' => 'Este cierre está aprobado: no se puede reabrir ni cambiar.',
             'approval_before_closing' => 'La asamblea no puede ser anterior a la fecha del inventario (:date).',
             'approval_future' => 'La fecha de la asamblea no puede ser posterior a hoy.',
+            'total_out_of_range' => 'Entre todos los bienes, el valor es demasiado grande para guardarlo: revisa los valores por unidad antes de cerrar.',
             'not_found' => 'Este cierre ya no existe: puede que otra persona lo haya reabierto.',
             'not_saved' => 'No se ha guardado: revisa los datos.',
         ],

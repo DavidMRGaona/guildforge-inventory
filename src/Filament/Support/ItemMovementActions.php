@@ -18,6 +18,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Inventory\Application\DTOs\CountAdjustmentDTO;
 use Modules\Inventory\Application\DTOs\RelocationDTO;
@@ -29,8 +30,10 @@ use Modules\Inventory\Domain\Entities\Movement;
 use Modules\Inventory\Domain\Enums\RetirementReason;
 use Modules\Inventory\Domain\Exceptions\CatalogueEntryNotFoundException;
 use Modules\Inventory\Domain\Exceptions\ItemNotFoundException;
+use Modules\Inventory\Domain\Exceptions\ItemValueTooHighException;
 use Modules\Inventory\Domain\Exceptions\MovementDateRefusedException;
 use Modules\Inventory\Domain\Exceptions\MovementRefusedException;
+use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocationModel;
@@ -40,7 +43,8 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
  * header: «Dar de baja», «Trasladar» and «Ajustar recuento» with `inventory.manage` (the policy's
  * update) and only while some unit is in force, and «Ver historial» for whoever sees the
  * inventory. The fields refuse what the service would; the service checks it all again under the
- * item's lock, and a refusal that slips past the fields is shown on a notice, never as an error page.
+ * item's lock, and a refusal that slips past the fields is shown on a notice (or on its field, for
+ * a count worth more than an amount holds), never as an error page.
  */
 final class ItemMovementActions
 {
@@ -152,6 +156,15 @@ final class ItemMovementActions
                         if (is_numeric($value) && (int) $value === $record->quantity) {
                             $fail(self::text('refusals.count_unchanged'));
                         }
+                    })
+                    // Never worth more than an amount holds; checked again under the lock
+                    ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                        $units = filter_var($value, FILTER_VALIDATE_INT);
+                        $unitValue = $record->unit_value === null ? null : Money::fromDecimal($record->unit_value);
+
+                        if (is_int($units) && $unitValue instanceof Money && $units > 0 && ! $unitValue->fitsTimes($units)) {
+                            $fail(ItemTexts::quantityTooHigh($unitValue));
+                        }
                     }),
 
                 self::dateField(),
@@ -261,8 +274,13 @@ final class ItemMovementActions
 
         try {
             $change(is_string($actor) ? $actor : null);
+        } catch (ItemValueTooHighException $refused) {
+            // Only a count is refused so: its unit value changed while the dialog was open
+            throw ValidationException::withMessages([
+                'mountedActions.0.data.quantity' => ItemTexts::quantityTooHigh($refused->unitValue),
+            ]);
         } catch (MovementRefusedException $refused) {
-            self::refuse($action, self::text('refusals.'.$refused->reason->value));
+            self::refuse($action, self::text('refusals.'.$refused->reason->value, ['max' => ItemTexts::count(InventoryItem::MAX_UNITS)]));
         } catch (MovementDateRefusedException $refused) {
             self::refuse($action, ItemTexts::dateRefusal('movements.validation.occurred_on', $refused->reason));
         } catch (ItemNotFoundException|CatalogueEntryNotFoundException|InvalidArgumentException) {

@@ -17,6 +17,7 @@ use Modules\Inventory\Domain\Enums\ClosingRefusal;
 use Modules\Inventory\Domain\Exceptions\ClosingNotFoundException;
 use Modules\Inventory\Domain\Exceptions\ClosingRefusedException;
 use Modules\Inventory\Domain\Repositories\ClosingRepositoryInterface;
+use Modules\Inventory\Domain\ValueObjects\ClosingTotals;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\InventoryWriteLock;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Queries\InventoryAtDateQuery;
 
@@ -64,14 +65,14 @@ final readonly class ClosingService implements ClosingServiceInterface
     public function preview(string $closedOn): ClosingPreviewDTO
     {
         $inventory = $this->inventoryAtDate->at($this->date($closedOn));
-        // Totals as the closing would work them out
-        $closing = Closing::close('preview', 'preview', $this->date($closedOn), null, $inventory->items);
+        // Totals as the closing would work them out, told also when they would refuse it
+        $totals = ClosingTotals::of($inventory->items);
 
         return new ClosingPreviewDTO(
-            items: $closing->itemsCount,
-            units: $closing->unitsCount,
-            value: $closing->totalValue,
-            unvalued: $closing->unvaluedCount,
+            items: $totals->items,
+            units: $totals->units,
+            value: $totals->value->money(),
+            unvalued: $totals->unvalued,
             laterMovements: $inventory->laterMovements,
             acquiredLater: $inventory->acquiredLater,
         );

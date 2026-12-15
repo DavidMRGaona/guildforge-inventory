@@ -1,4 +1,5 @@
 {{-- Second step of «Cerrar inventario»: what the copy will hold and what is worth telling first --}}
+@use('Modules\Inventory\Domain\Enums\ClosingRefusal')
 @use('Modules\Inventory\Filament\Support\ClosingTexts')
 <div class="space-y-4 text-sm">
     @if ($preview === null)
@@ -8,6 +9,13 @@
             <p class="text-gray-700 dark:text-gray-200">{{ ClosingTexts::text('preview.intro', ['date' => $date]) }}</p>
             <p class="mt-1 font-medium text-gray-950 dark:text-white">{{ ClosingTexts::totals($preview->items, $preview->units, $preview->value, $preview->unvalued) }}</p>
         </div>
+
+        @if ($preview->value === null)
+            {{-- Closing would be refused: told before, not only once it is tried --}}
+            <div role="alert" class="rounded-lg border border-danger-300 bg-danger-50 p-3 text-gray-950 dark:border-danger-500/40 dark:bg-danger-500/10 dark:text-white">
+                {{ ClosingTexts::refusal(ClosingRefusal::TotalOutOfRange) }}
+            </div>
+        @endif
 
         @foreach (['laterMovements' => 'later_movements', 'acquiredLater' => 'acquired_later'] as $property => $key)
             @php($names = $preview->{$property})
