@@ -137,6 +137,10 @@ return [
             'unit_value_too_high' => '{1} With :units unit, the unit value may be :max at most.|[2,*] With :units units, the unit value may be :max at most: together they cannot pass :total.',
             'not_saved' => 'Not saved: check the data, the category or the location may no longer exist.',
         ],
+        'photo' => [
+            'discarded_title' => 'Upload the photo again',
+            'discarded_body' => 'The item was not saved and the photo you uploaded was discarded. Upload it again before saving.',
+        ],
         'barcode' => [
             'scan' => 'Scan',
             'item_heading' => 'An item already has this code',

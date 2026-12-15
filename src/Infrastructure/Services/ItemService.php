@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Infrastructure\Services;
 
-use App\Application\Media\Services\MediaFileReleaserInterface;
 use App\Application\Services\TimezoneServiceInterface;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +15,7 @@ use Modules\Inventory\Application\DTOs\NewItemDTO;
 use Modules\Inventory\Application\DTOs\RelocationDTO;
 use Modules\Inventory\Application\DTOs\RetirementDTO;
 use Modules\Inventory\Application\Services\AcquisitionDateRule;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Application\Services\ItemServiceInterface;
 use Modules\Inventory\Application\Services\MovementDateRule;
 use Modules\Inventory\Domain\Entities\Category;
@@ -51,7 +51,7 @@ final readonly class ItemService implements ItemServiceInterface
         private AcquisitionDateRule $acquisitionDates,
         private MovementDateRule $movementDates,
         private TimezoneServiceInterface $timezones,
-        private MediaFileReleaserInterface $releaser,
+        private ItemPhotoFilesInterface $photos,
         private ClosingRepositoryInterface $closings,
         private InventoryWriteLock $writeLock,
     ) {}
@@ -117,8 +117,8 @@ final readonly class ItemService implements ItemServiceInterface
             ));
 
             if ($previousImage !== null && $previousImage !== $item->details->imagePublicId) {
-                // Queued after the commit, and only deleted if nobody else uses it
-                $this->releaser->release($previousImage);
+                // Replaced or taken away: deleted after the commit, once no item uses it
+                $this->photos->deleteWhenUnused($previousImage);
             }
 
             return $item;
@@ -201,7 +201,8 @@ final readonly class ItemService implements ItemServiceInterface
             $this->items->delete($id);
 
             if ($item->details->imagePublicId !== null) {
-                $this->releaser->release($item->details->imagePublicId);
+                // After the commit, once no item uses it: one copied by «Código de barras» may be shared
+                $this->photos->deleteWhenUnused($item->details->imagePublicId);
             }
         });
     }

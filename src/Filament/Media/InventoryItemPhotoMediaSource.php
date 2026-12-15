@@ -4,28 +4,28 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Media;
 
-use App\Application\Media\Contracts\ReleasesMediaThroughCoreInterface;
-use App\Application\Media\Contracts\ShowsMediaPreviews;
 use App\Infrastructure\Media\Sources\EloquentColumnMediaSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Filament\Resources\InventoryItemResource;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
 
 /**
  * «Fotos del inventario»: the optional photo of each item, uploaded to
- * "inventory/items/<year>/<month>/" or chosen from the media library. Every item counts, retired
- * ones included. ItemServiceInterface releases a replaced photo, and that of a deleted item,
- * through the core, which keeps it while anyone else uses it. Photos of material show their
- * previews: nothing in them is sensitive.
+ * "inventory/items/<year>/<month>/" or copied from another item by «Código de barras». Hidden, as
+ * the core's avatars are (inventory#24): the media library never lists the folder, never offers its
+ * files for reuse and never deletes them. The module deletes a photo itself once nothing uses it
+ * (ItemPhotoFilesInterface). The source still tells the core which files the items use, every item
+ * counting, retired ones included, so an image chosen from the library before stays in use there.
  */
-final class InventoryItemPhotoMediaSource extends EloquentColumnMediaSource implements ReleasesMediaThroughCoreInterface, ShowsMediaPreviews
+final class InventoryItemPhotoMediaSource extends EloquentColumnMediaSource
 {
     /** Stored with each usage: never rename it */
-    public const string TYPE = 'inventory.items';
+    public const string TYPE = ItemPhotoFilesInterface::MEDIA_SOURCE_TYPE;
 
     /** Every folder of the module */
-    public const string FOLDER = 'inventory/';
+    public const string FOLDER = ItemPhotoFilesInterface::FOLDER;
 
     /** Where the panel uploads photos (with the year and month below it) */
     public const string ITEMS_FOLDER = self::FOLDER.'items/';
@@ -43,6 +43,11 @@ final class InventoryItemPhotoMediaSource extends EloquentColumnMediaSource impl
     public function folders(): array
     {
         return [self::FOLDER];
+    }
+
+    public function hidden(): bool
+    {
+        return true;
     }
 
     /**

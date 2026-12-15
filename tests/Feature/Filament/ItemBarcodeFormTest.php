@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Tests\Feature\Filament;
 
-use App\Application\Media\Services\MediaFileReleaserInterface;
 use App\Application\Modules\Services\ModulePanelScriptsInterface;
 use App\Filament\Impersonation\ReadsOnly;
 use App\Infrastructure\Modules\Services\ModulePanelScripts;
@@ -32,7 +31,6 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 use Modules\Inventory\InventoryServiceProvider;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
-use Modules\Inventory\Tests\Support\RecordingMediaFileReleaser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Tests\Support\Filament\AdminPanel;
@@ -319,6 +317,28 @@ final class ItemBarcodeFormTest extends ModuleTestCase
         $this->assertSame('inventory/items/2026/06/manual.jpg', InventoryItemModel::query()->latest('id')->firstOrFail()->image_public_id);
     }
 
+    public function test_a_copied_photo_taken_away_from_one_item_stays_with_the_other(): void
+    {
+        Http::fake();
+        Storage::disk('images')->put('inventory/items/2026/06/manual.jpg', 'jpeg');
+        $this->anItem(['name' => 'Manual del jugador', 'barcode' => self::ISBN, 'image_public_id' => 'inventory/items/2026/06/manual.jpg']);
+        $this->createForm()
+            ->call('lookUpBarcode', self::ISBN)
+            ->call('callMountedAction')
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $copy = InventoryItemModel::query()->latest('id')->firstOrFail();
+        $this->assertSame('inventory/items/2026/06/manual.jpg', $copy->image_public_id);
+
+        Livewire::test(EditInventoryItem::class, ['record' => $copy->getKey()])
+            ->fillForm(['image_public_id' => null])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull($copy->refresh()->image_public_id);
+        Storage::disk('images')->assertExists('inventory/items/2026/06/manual.jpg');
+    }
+
     /**
      * @return array<string, array{string, mixed}>
      */
@@ -412,10 +432,8 @@ final class ItemBarcodeFormTest extends ModuleTestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_save_that_fails_after_fetching_the_cover_releases_it(): void
+    public function test_a_save_that_fails_after_fetching_the_cover_deletes_it(): void
     {
-        $releaser = new RecordingMediaFileReleaser;
-        $this->app->instance(MediaFileReleaserInterface::class, $releaser);
         $this->fakeOpenLibrary();
 
         $this->mock(ItemServiceInterface::class, static function (MockInterface $mock): void {
@@ -430,8 +448,9 @@ final class ItemBarcodeFormTest extends ModuleTestCase
             ->assertNotified(InventoryItemResource::text('validation.not_saved'));
 
         $this->assertSame(0, InventoryItemModel::query()->count());
-        $this->assertCount(1, $releaser->released);
-        $this->assertStringStartsWith('inventory/items/2026/12/', $releaser->released[0]);
+        // Fetched, then deleted again: nothing is left behind
+        Http::assertSent(static fn (Request $request): bool => str_starts_with($request->url(), 'https://covers.openlibrary.org/'));
+        $this->assertSame([], Storage::disk('images')->allFiles());
     }
 
     public function test_the_item_being_edited_is_never_offered_to_itself(): void

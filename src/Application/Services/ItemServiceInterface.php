@@ -22,8 +22,8 @@ use Modules\Inventory\Domain\Exceptions\MovementRefusedException;
 /**
  * The one way items are added, corrected, retired, relocated, counted again and deleted. Each
  * change and the movement that records it are written in one transaction, with the item's row
- * locked, and a photo the item lets go of is released through the core once that transaction
- * commits. Who may do it is the panel's to check; what may be done is checked here again.
+ * locked, and a photo the item lets go of is deleted once that transaction commits, unless
+ * another item still uses it. Who may do it is the panel's to check; what may be done is checked here again.
  */
 interface ItemServiceInterface
 {
@@ -91,7 +91,7 @@ interface ItemServiceInterface
     public function adjustCount(string $id, CountAdjustmentDTO $data, ?string $actorId): InventoryItem;
 
     /**
-     * Deletes an item made by mistake, with its movements, and releases its photo. An item that
+     * Deletes an item made by mistake, with its movements, and deletes its photo. An item that
      * was in any closing is never deleted, only retired.
      *
      * @throws ItemNotFoundException

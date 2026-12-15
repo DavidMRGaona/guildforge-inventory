@@ -43,7 +43,7 @@ Ninguno de estos permisos se da solo a ningún rol, tampoco al de edición: la a
 
 - En el menú lateral, el grupo **Asociación** tiene **Inventario**, la lista de bienes, y debajo **Cierres del inventario**. Con solo **Cerrar y aprobar el inventario**, **Cierres del inventario** aparece sola en el grupo **Asociación**.
 - Las categorías y las ubicaciones están en el grupo **Catálogos**, como **Categorías de inventario** y **Ubicaciones de inventario**.
-- Las fotos de los bienes aparecen en la **Biblioteca de medios** con el origen «Fotos del inventario».
+- Las fotos de los bienes no aparecen en la **Biblioteca de medios**: se ven en la ficha de cada bien, y la foto que deja de usarse se borra sola.
 
 ## Categorías y ubicaciones
 

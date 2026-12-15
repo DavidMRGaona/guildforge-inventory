@@ -137,6 +137,10 @@ return [
             'unit_value_too_high' => '{1} Con :units unidad, el valor por unidad puede ser como mucho :max.|[2,*] Con :units unidades, el valor por unidad puede ser como mucho :max: entre todas no pueden pasar de :total.',
             'not_saved' => 'No se ha guardado: revisa los datos, puede que la categoría o la ubicación ya no exista.',
         ],
+        'photo' => [
+            'discarded_title' => 'Vuelve a subir la foto',
+            'discarded_body' => 'El bien no se ha guardado y la foto que subiste se ha descartado. Súbela otra vez antes de guardar.',
+        ],
         'barcode' => [
             'scan' => 'Escanear',
             'item_heading' => 'Ya hay un bien con este código',

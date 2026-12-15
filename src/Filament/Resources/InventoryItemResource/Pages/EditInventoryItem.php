@@ -79,4 +79,11 @@ final class EditInventoryItem extends EditRecord
     {
         return (string) $this->getRecord()->getKey();
     }
+
+    protected function photoOnRecord(): ?string
+    {
+        $photo = $this->getRecord()->getAttribute('image_public_id');
+
+        return is_string($photo) && $photo !== '' ? $photo : null;
+    }
 }

@@ -6,7 +6,6 @@ namespace Modules\Inventory\Filament\Resources;
 
 use App\Application\Services\TimezoneServiceInterface;
 use App\Filament\Actions\RowDetailsAction;
-use App\Filament\Forms\Components\MediaLibraryPicker;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Support\PanelNavigationGroup;
 use Closure;
@@ -214,7 +213,9 @@ final class InventoryItemResource extends BaseResource
 
             Section::make(self::text('sections.other'))
                 ->schema([
-                    MediaLibraryPicker::attachTo(FileUpload::make('image_public_id')
+                    // Uploaded or copied by «Código de barras», never chosen from the media library (inventory#24):
+                    // the folder is hidden there, and the module deletes the photos it lets go of
+                    FileUpload::make('image_public_id')
                         ->label(self::text('fields.image'))
                         ->image()
                         ->acceptedFileTypes(array_keys(self::PHOTO_TYPES))
@@ -234,9 +235,14 @@ final class InventoryItemResource extends BaseResource
                         // Not maxSize(): FilePond would check that limit on the original file, before shrinking it,
                         // and refuse the very photo this shrinks. The 5 MB limit is checked on the server only
                         ->rule('max:5120')
-                        ->nullable(),
-                        // The photo «Código de barras» copied from another item: the same stored file, shared
-                        storedPaths: static fn (mixed $livewire = null): array => self::copiedPhotos($livewire)),
+                        ->nullable()
+                        // Besides an upload, only the item's own photo and the one «Código de barras» copied from
+                        // another item (the same stored file, shared); Filament refuses any other path
+                        ->preventFilePathTampering(
+                            true,
+                            allowFilePathUsing: static fn (string $file, FileUpload $component): bool => in_array($file, $component->getOriginalFilePaths(), true)
+                                || in_array($file, self::copiedPhotos($component->getLivewire()), true),
+                        ),
 
                     Textarea::make('notes')
                         ->label(self::text('fields.notes'))

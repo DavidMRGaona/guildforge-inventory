@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Resources\InventoryItemResource\Pages;
 
-use App\Application\Media\Services\MediaFileReleaserInterface;
 use App\Filament\Impersonation\ReadsOnly;
 use Closure;
 use Filament\Actions\Action;
@@ -15,6 +14,7 @@ use Livewire\Attributes\Locked;
 use Modules\Inventory\Application\DTOs\Barcode\BarcodeLookupResultDTO;
 use Modules\Inventory\Application\DTOs\Barcode\BookDTO;
 use Modules\Inventory\Application\Services\BarcodeLookupInterface;
+use Modules\Inventory\Application\Services\ItemPhotoFilesInterface;
 use Modules\Inventory\Domain\Entities\InventoryItem;
 use Modules\Inventory\Domain\Enums\BarcodeLookupOutcome;
 use Modules\Inventory\Domain\Repositories\ItemRepositoryInterface;
@@ -47,7 +47,7 @@ trait LooksUpBarcodes
 
     /**
      * The photo copied from another item with the same code, set by the server only: the one
-     * path besides the record's own the photo field accepts without the media library
+     * path besides the record's own and an upload that the photo field accepts
      */
     #[Locked]
     public ?string $copiedBarcodePhoto = null;
@@ -61,6 +61,11 @@ trait LooksUpBarcodes
      * The item being edited, never offered to itself
      */
     abstract protected function barcodeLookupExceptItemId(): ?string;
+
+    /**
+     * The photo the item holds as stored, null when adding one
+     */
+    abstract protected function photoOnRecord(): ?string;
 
     /**
      * A code the camera read: written into the field, then looked up as a typed one. Only a
@@ -128,11 +133,13 @@ trait LooksUpBarcodes
 
     /**
      * Saves through $save what the barcode brought. A photo copied from another item is kept only
-     * while some item still uses it: once none does, the core may have deleted the file, so it is
+     * while some item still uses it: once none does, the file may have been deleted, so it is
      * dropped with a notice instead of being saved as a path to nothing. The book's cover is
      * fetched now, when a book filled the form and no photo was chosen, so a form left unsaved
      * uploads nothing; one that cannot be fetched only says so, and one fetched for a save that
-     * then fails is released again.
+     * then fails is deleted again. So is a photo uploaded for a save the service refuses: the field
+     * stored it when the form was read, and its folder is hidden from the media library, so nobody
+     * else ever would.
      *
      * @template T
      *
@@ -164,9 +171,13 @@ trait LooksUpBarcodes
         try {
             $saved = $save($data);
         } catch (Throwable $e) {
+            $photos = app(ItemPhotoFilesInterface::class);
+
             if ($cover !== null) {
-                app(MediaFileReleaserInterface::class)->release($cover);
+                $photos->deleteWhenUnused($cover);
             }
+
+            $this->discardUnsavedUpload($data['image_public_id'] ?? null, $cover, $photos);
 
             throw $e;
         }
@@ -174,6 +185,29 @@ trait LooksUpBarcodes
         $this->fetchBookCover = false;
 
         return $saved;
+    }
+
+    /**
+     * A photo the field stored for a save that did not happen: deleted unless something uses it
+     * (the item's own and the copied one never are, so they are left alone), and the field gets
+     * the item's own photo back, or none, so the next save does not send a path it would refuse
+     */
+    private function discardUnsavedUpload(mixed $photo, ?string $cover, ItemPhotoFilesInterface $photos): void
+    {
+        $own = $this->photoOnRecord();
+
+        if (! is_string($photo) || $photo === '' || $photo === $own || $photo === $cover || $photo === $this->copiedBarcodePhoto) {
+            return;
+        }
+
+        $photos->deleteWhenUnused($photo);
+        $this->data['image_public_id'] = $own === null ? [] : [(string) Str::uuid() => $own];
+
+        Notification::make()
+            ->warning()
+            ->title(InventoryItemResource::text('photo.discarded_title'))
+            ->body(InventoryItemResource::text('photo.discarded_body'))
+            ->send();
     }
 
     private function answerBarcodeLookup(BarcodeLookupResultDTO $result): void
@@ -233,7 +267,7 @@ trait LooksUpBarcodes
 
     /**
      * Name, category, description and photo of the item, read again now: the photo is the same
-     * stored file, shared, and the core keeps it while any item uses it
+     * stored file, shared, and kept while any item uses it
      */
     private function copyFromItem(string $itemId): void
     {

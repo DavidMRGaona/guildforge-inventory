@@ -88,9 +88,11 @@ Ninguno se sugiere para ningún rol: la administración los da en el editor de r
 | `inventory_closing_items` | La copia de los bienes de cada cierre |
 | `inventory_locks` | Filas que se bloquean para que un cierre y una escritura con fecha nunca se crucen |
 
-## Biblioteca de medios
+## Fotos y biblioteca de medios
 
-Las fotos de los bienes y las portadas descargadas se guardan bajo `inventory/` y aparecen en la biblioteca de medios con el origen «Fotos del inventario». Una foto copiada de otra ficha se comparte, y se conserva mientras algún bien la use.
+Las fotos de los bienes y las portadas descargadas se guardan bajo `inventory/`, en el disco `images`. La fuente de medios «Fotos del inventario» está oculta, como los avatares del core: la biblioteca de medios no lista esa carpeta, no ofrece sus fotos para reutilizarlas en otros formularios y nunca las borra. El campo «Foto» no tiene «Elegir de la biblioteca»: la foto se sube o se copia de otra ficha con el mismo código de barras, que la comparte.
+
+El módulo borra él mismo la foto que deja de usarse: la sustituida al editar, la quitada de la ficha, la de un bien borrado, y la subida o la portada descargada para un guardado que el servicio rechaza (el campo vuelve a la foto que tenía el bien y un aviso pide subirla otra vez). Solo después de confirmarse el cambio y solo bajo `inventory/`. Una foto compartida se borra cuando la deja el último bien. Se conserva mientras cualquier parte del sitio la use, también un módulo deshabilitado: antes la carpeta se ofrecía para reutilizarla, así que un evento o un anuncio pueden tener una foto del inventario. Para saberlo se pregunta a todas las fuentes de medios activas y al índice de la biblioteca, que guarda también los usos de los módulos deshabilitados. Como el borrado del core, falla cerrado: sin prefijo de medios, o si una fuente no se puede construir o no responde, la foto se conserva. Un cambio deshecho no borra nada y mientras se impersona no se borra nada. Cada foto borrada se anota en el registro con su ruta, y un fallo al borrar se anota con la ruta y la clase del error, sin impedir el guardado. Una imagen de otra carpeta, elegida de la biblioteca con la versión 1.0.0, nunca se borra: la fuente la sigue contando como usada, así que la biblioteca la conserva mientras algún bien la use.
 
 ## Límites
 
