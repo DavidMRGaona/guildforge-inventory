@@ -107,6 +107,44 @@ final class InventoryItemResource extends BaseResource
         return self::text('model.plural');
     }
 
+    /**
+     * The panel search (inventory#29) finds an item by its name or by the barcode read off its box
+     *
+     * @return list<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'barcode'];
+    }
+
+    /**
+     * @return Builder<InventoryItemModel>
+     */
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        /** @var Builder<InventoryItemModel> $query */
+        $query = parent::getGlobalSearchEloquentQuery();
+
+        return $query->with(['category', 'location']);
+    }
+
+    /**
+     * Where an item is filed and kept, which tells apart two items with one name
+     *
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof InventoryItemModel) {
+            return [];
+        }
+
+        return array_filter([
+            self::text('fields.category') => $record->category?->name,
+            self::text('fields.location') => $record->location?->name,
+        ], static fn (?string $value): bool => $value !== null);
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([

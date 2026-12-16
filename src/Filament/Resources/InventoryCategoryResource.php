@@ -29,6 +29,8 @@ final class InventoryCategoryResource extends BaseResource
 {
     protected static ?string $model = InventoryCategoryModel::class;
 
+    protected static ?string $recordTitleAttribute = 'name';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-tag';
 
     protected static ?int $navigationSort = 50;
