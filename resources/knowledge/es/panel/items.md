@@ -24,19 +24,19 @@ En el menú lateral, abre **Asociación** y elige **Inventario**. La lista empie
 Debajo del título, una línea resume lo que muestra la lista con sus filtros y su búsqueda: cuántos bienes y unidades hay, su valor y cuántos están sin valorar. El valor suma las unidades en vigor por su valor por unidad.
 
 > [!IMPORTANT]
-> Un bien sin valorar nunca cuenta como 0 €: no entra en el valor y se cuenta aparte, como «3 sin valorar». Así se sabe que el total está incompleto. Usa el filtro **Sin valorar** para encontrarlos y completa el valor en cuanto lo sepas.
+> Un bien sin valorar nunca cuenta como 0 €: no entra en el valor y se cuenta aparte, como "3 sin valorar". Así se sabe que el total está incompleto. Usa el filtro **Sin valorar** para encontrarlos y completa el valor en cuanto lo sepas.
 
 En pantallas estrechas algunas columnas se ocultan: **Ver detalles**, en el menú **⋯** de cada fila, las muestra todas.
 
 ## Importar y exportar la lista
 
-- **Importar** (con **Gestionar el inventario**) da de alta de una vez los bienes de una hoja de cálculo. Lo explica la guía «Importar el inventario desde una hoja de cálculo».
-- **Exportar** (con **Ver el inventario**; con solo **Gestionar el inventario** no aparece) descarga en `.xlsx` o `.csv` lo que muestra la lista, con sus filtros y su búsqueda. Lo explica la guía «Cerrar, aprobar, exportar e imprimir el inventario».
+- **Importar** (con **Gestionar el inventario**) da de alta de una vez los bienes de una hoja de cálculo. Lo explica la guía "Importar el inventario desde una hoja de cálculo".
+- **Exportar** (con **Ver el inventario**, pero con solo **Gestionar el inventario** no aparece) descarga en `.xlsx` o `.csv` lo que muestra la lista, con sus filtros y su búsqueda. Lo explica la guía "Cerrar, aprobar, exportar e imprimir el inventario".
 
 ## Dar de alta un bien
 
 1. En la lista, pulsa **Crear bien**.
-2. En **Bien**, escribe el **Nombre** y, si quieres, la **Descripción**. Si tiene **Código de barras**, puedes leerlo para rellenar el resto: lo explica la guía «Leer códigos de barras».
+2. En **Bien**, escribe el **Nombre** y, si quieres, la **Descripción**. Si tiene **Código de barras**, puedes leerlo para rellenar el resto: lo explica la guía "Leer códigos de barras".
 3. Elige la **Categoría** y la **Ubicación** donde se guarda.
 4. En **Unidades**, pon cuántas unidades iguales se adquirieron a la vez, y elige su **Estado**: **Bueno**, **Deteriorado** o **Inservible**.
 5. En **Adquisición y valor**, elige la **Forma de adquisición** (**Compra**, **Donación** o **Fabricación propia**) y rellena lo que sepas: **Fecha de adquisición**, **Valor por unidad**, **Justificante** (el número de factura o del acta de donación), **Valor contable** si la asociación lleva contabilidad, y **Cargas** si pesa alguna sobre el bien.
@@ -46,9 +46,9 @@ En pantallas estrechas algunas columnas se ocultan: **Ver detalles**, en el men�
 El bien queda con todas sus unidades en vigor y su historial empieza con un movimiento de **Alta**, fechado el día de la adquisición o, si no se sabe, el día de hoy.
 
 > [!TIP]
-> Si no sabes la fecha o el valor, déjalos vacíos y complétalos cuando los sepas. Un valor inventado se confunde con uno real; un hueco se ve en los filtros.
+> Si no sabes la fecha o el valor, déjalos vacíos y complétalos cuando los sepas. Un valor inventado se confunde con uno real. Un hueco se ve en los filtros.
 
-Para la **Foto** puedes subir una imagen JPEG, PNG o WebP, o hacerla con la cámara del móvil. El navegador la reduce solo antes de subirla (2000 píxeles por el lado mayor, sin recortarla), así que una foto del móvil no suele pasar de los 5 MB que admite el campo. La foto se sube en cada ficha, o se copia de otra con el mismo código de barras; no se elige de la biblioteca de medios, y las fotos del inventario tampoco aparecen allí.
+Para la **Foto** puedes subir una imagen JPEG, PNG o WebP, o hacerla con la cámara del móvil. El navegador la reduce solo antes de subirla (2000 píxeles por el lado mayor, sin recortarla), así que una foto del móvil no suele pasar de los 5 MB que admite el campo. La foto se sube en cada ficha, o se copia de otra con el mismo código de barras y no se elige de la biblioteca de medios, y las fotos del inventario tampoco aparecen allí.
 
 Una foto que deja de usarse se borra para que no ocupe espacio: la que sustituyes por otra, la que quitas de la ficha, la de un bien que se borra y la que subes para un bien que al final no se guarda (entonces el aviso te pide que la vuelvas a subir). Si dos fichas comparten la foto, se borra cuando la deja la última. Se conserva mientras cualquier parte del sitio la use, también un módulo deshabilitado.
 
@@ -118,9 +118,9 @@ Corregir la fecha de adquisición de un bien que ya existe sí está permitido, 
 
 ## Si algo no sale bien
 
-- **«No hay tantas unidades en vigor»**: otra persona acaba de cambiar las unidades. Cierra el diálogo y vuelve a abrirlo.
-- **«El inventario está cerrado a…»**: la fecha es igual o anterior al último cierre. Mira el apartado «Fechas después de un cierre».
-- **«No se ha guardado: revisa los datos»**: puede que la categoría o la ubicación elegida se haya borrado mientras tanto. Elige otra y vuelve a guardar.
+- **"No hay tantas unidades en vigor"**: otra persona acaba de cambiar las unidades. Cierra el diálogo y vuelve a abrirlo.
+- **"El inventario está cerrado a…"**: la fecha es igual o anterior al último cierre. Mira el apartado "Fechas después de un cierre".
+- **"No se ha guardado: revisa los datos"**: puede que la categoría o la ubicación elegida se haya borrado mientras tanto. Elige otra y vuelve a guardar.
 - **No encuentras un bien**: comprueba el filtro **Situación**. Empieza en **En vigor**, así que los dados de baja no salen.
 
 [[action:filament.admin.resources.inventario.create|Dar de alta un bien|if=inventory:inventory.manage]]

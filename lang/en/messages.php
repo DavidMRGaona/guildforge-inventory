@@ -86,7 +86,7 @@ return [
             'notes' => 'Notes',
         ],
         'helpers' => [
-            'barcode' => 'EAN, UPC or ISBN. Type it, use a reader or press «Scan» to read it with the phone\'s camera.',
+            'barcode' => 'EAN, UPC or ISBN. Type it, use a reader or press "Scan" to read it with the phone\'s camera.',
             'location' => 'Where it is kept. Afterwards it only changes by moving the item.',
             'initial_quantity' => 'How many identical units were acquired at once. Afterwards it only changes with retirements or count adjustments.',
             'acquired_on' => 'Empty if not known.',
@@ -130,7 +130,7 @@ return [
         'validation' => [
             'acquired_on' => [
                 'future' => 'The acquisition date cannot be later than today.',
-                'closed' => 'The inventory is closed as of :date: the acquisition date must be later. If that closing is not approved yet, it can be reopened; otherwise leave the date empty or set a later one and explain it in the notes.',
+                'closed' => 'The inventory is closed as of :date: the acquisition date must be later. If that closing is not approved yet, it can be reopened. Otherwise leave the date empty or set a later one and explain it in the notes.',
             ],
             'amount' => 'Write an amount of euros without a sign, with two decimals at most (for example, 12.50).',
             'barcode' => 'Not a valid barcode (EAN-13, EAN-8, UPC-A or ISBN): check the digits.',
@@ -144,11 +144,11 @@ return [
         'barcode' => [
             'scan' => 'Scan',
             'item_heading' => 'An item already has this code',
-            'item_description' => 'An item already has this code: «:name». Copy its name, category, description and photo into this form? You can change them before saving.',
+            'item_description' => 'An item already has this code: ":name". Copy its name, category, description and photo into this form? You can change them before saving.',
             'item_submit' => 'Copy the data',
             'book_heading' => 'Book found in Open Library',
-            'book_description' => '«:title». :detailsFill the name and the description with these data? You can change them before saving.',
-            'book_description_with_cover' => '«:title». :detailsFill the name and the description with these data and fetch the cover when saving? You can change them before saving.',
+            'book_description' => '":title". :detailsFill the name and the description with these data? You can change them before saving.',
+            'book_description_with_cover' => '":title". :detailsFill the name and the description with these data and fetch the cover when saving? You can change them before saving.',
             'book_submit' => 'Fill in',
             'book_authors' => 'Authors: :names',
             'book_publishers' => 'Publisher: :names',
@@ -189,10 +189,10 @@ return [
             ],
             'helpers' => [
                 'units' => 'How many are retired, of :quantity in force.',
-                'occurred_on' => 'The day it happened; it may be earlier than today.',
-                'retire_note' => 'Required when the reason is «Other».',
-                'location' => 'It is now in «:location». Every unit is moved.',
-                'quantity' => 'There are :quantity on record (:initial were added). To retire units, use «Retire».',
+                'occurred_on' => 'The day it happened. It may be earlier than today.',
+                'retire_note' => 'Required when the reason is "Other".',
+                'location' => 'It is now in ":location". Every unit is moved.',
+                'quantity' => 'There are :quantity on record (:initial were added). To retire units, use "Retire".',
                 'adjust_note' => 'Why the count did not match.',
             ],
             'reasons' => [
@@ -213,7 +213,7 @@ return [
             ],
             'retire' => [
                 'label' => 'Retire',
-                'heading' => 'Retire «:name»',
+                'heading' => 'Retire ":name"',
                 'description' => 'Retired units no longer count in the inventory, but stay in the history.',
                 'submit' => 'Retire',
                 'confirmation' => 'I understand every unit is retired and the item stays only in the history',
@@ -221,21 +221,21 @@ return [
             ],
             'relocate' => [
                 'label' => 'Move',
-                'heading' => 'Move «:name»',
+                'heading' => 'Move ":name"',
                 'description' => 'To keep some units elsewhere, retire those that leave and add another item.',
                 'submit' => 'Move',
                 'done' => 'Move recorded',
             ],
             'adjust_count' => [
                 'label' => 'Adjust count',
-                'heading' => 'Adjust the count of «:name»',
+                'heading' => 'Adjust the count of ":name"',
                 'description' => 'Puts right a mistyped quantity or a count that does not match, up or down. The units it was added with do not change.',
                 'submit' => 'Adjust',
                 'done' => 'Count adjusted',
             ],
             'history' => [
                 'label' => 'View history',
-                'heading' => 'History of «:name»',
+                'heading' => 'History of ":name"',
                 'close' => 'Close',
                 'empty' => 'This item has no movements.',
                 'note' => 'Note: :note',
@@ -247,7 +247,7 @@ return [
             'details' => [
                 'units' => 'Units: :delta',
                 'reason' => 'Reason: :reason',
-                'relocated' => 'From «:from» to «:to»',
+                'relocated' => 'From ":from" to ":to"',
                 'unknown_location' => 'unnamed location',
                 'change' => ':field: :from → :to',
                 'empty' => 'empty',
@@ -260,7 +260,7 @@ return [
             'validation' => [
                 'occurred_on' => [
                     'future' => 'The date cannot be later than today.',
-                    'closed' => 'The inventory is closed as of :date: the date must be later. If that closing is not approved yet, it can be reopened to record this; otherwise record it on the day it is found and explain it in the note.',
+                    'closed' => 'The inventory is closed as of :date: the date must be later. If that closing is not approved yet, it can be reopened to record this. Otherwise record it on the day it is found and explain it in the note.',
                 ],
                 'quantity_too_high' => 'With a unit value of :value, the item may have :max units at most: together they cannot pass :total.',
             ],
@@ -276,7 +276,7 @@ return [
                 'not_saved' => 'Not saved: check the data, the item or the location may no longer exist.',
             ],
         ],
-        'delete_description' => 'The item and its history will be deleted for good. Only delete an item created by mistake; an item no longer owned is retired.',
+        'delete_description' => 'The item and its history will be deleted for good. Only delete an item created by mistake. An item no longer owned is retired.',
         'delete_in_closing' => 'It cannot be deleted: this item was in a closing of the inventory. If it is no longer owned, retire it.',
     ],
 
@@ -300,10 +300,10 @@ return [
             'unvalued_count' => 'Unvalued',
         ],
         'helpers' => [
-            'label' => 'For example, «Financial year 2026». It cannot repeat.',
+            'label' => 'For example, "Financial year 2026". It cannot repeat.',
             'closed_on' => 'The day the inventory refers to. The items are copied as they stood at the end of that day.',
             'approved_on' => 'The day the general assembly approved the inventory.',
-            'approval_reference' => 'For example, «Minutes of the 2027 ordinary assembly».',
+            'approval_reference' => 'For example, "Minutes of the 2027 ordinary assembly".',
         ],
         'statuses' => [
             'closed' => 'Not approved',
@@ -314,7 +314,7 @@ return [
         'sections' => [
             'closing' => 'Closing',
             'totals' => 'Totals',
-            'totals_description' => 'The value sums only the valued items; those without a value are counted apart.',
+            'totals_description' => 'The value sums only the valued items. Those without a value are counted apart.',
             'approval' => 'Approval by the assembly',
             'items' => 'Items',
         ],
@@ -339,7 +339,7 @@ return [
         ],
         'reopen' => [
             'label' => 'Reopen',
-            'heading' => 'Reopen «:label»',
+            'heading' => 'Reopen ":label"',
             'description' => 'The closing and its copy of the items will be deleted so you can correct data and close again. The items do not change.',
             'confirmation' => 'I understand the closing is deleted and this cannot be undone',
             'submit' => 'Reopen',
@@ -347,7 +347,7 @@ return [
         ],
         'approve' => [
             'label' => 'Approve',
-            'heading' => 'Approve «:label»',
+            'heading' => 'Approve ":label"',
             'description' => 'Record the general assembly that approved this inventory. Once approved it cannot be reopened or changed.',
             'confirmation' => 'I understand that once approved it cannot be reopened or changed',
             'submit' => 'Approve',
@@ -357,7 +357,7 @@ return [
             'empty' => 'This closing has no items.',
             'units' => '{1} :count unit|[2,*] :count units',
             'unit_value' => ':value per unit',
-            'subtotal' => 'Total of «:category»',
+            'subtotal' => 'Total of ":category"',
             'total' => 'Grand total',
             'unknown_date' => 'Unknown acquisition date',
             'acquired_on' => 'Acquired on :date',
@@ -378,8 +378,8 @@ return [
             'not_saved' => 'Not saved: check the data.',
         ],
         'print' => [
-            'title' => 'Inventory «:label»',
-            'heading' => 'Inventory of assets «:label»',
+            'title' => 'Inventory ":label"',
+            'heading' => 'Inventory of assets ":label"',
             'hint' => 'Print this sheet or save it as PDF from the browser.',
             'actions' => 'Sheet actions',
             'back' => 'Back to the closing',
@@ -434,7 +434,7 @@ return [
         ],
         'fields' => [
             'file' => 'Spreadsheet',
-            'file_help' => 'An .xlsx or .csv file of :size and :max rows at most, with the template\'s columns. Condition and acquisition type are written by their name; the date as YYYY-MM-DD or DD/MM/YYYY; amounts with a comma or a point and no thousands separator. Date, values and barcode may be left empty.',
+            'file_help' => 'An .xlsx or .csv file of :size and :max rows at most, with the template\'s columns. Condition and acquisition type are written by their name, the date as YYYY-MM-DD or DD/MM/YYYY, and amounts with a comma or a point and no thousands separator. Date, values and barcode may be left empty.',
             'file_too_large' => 'The file is larger than :size.',
             'megabytes' => ':count MB',
         ],
@@ -461,7 +461,7 @@ return [
             'new_categories' => 'Categories that will be created',
             'new_locations' => 'Locations that will be created',
             'problems' => '{1} :count error|[2,*] :count errors',
-            'problem' => 'Row :row, column «:column»: :problem',
+            'problem' => 'Row :row, column ":column": :problem',
             'more_problems' => '{1} And :count more error.|[2,*] And :count more errors.',
         ],
         'problems' => [
@@ -480,7 +480,7 @@ return [
         'notifications' => [
             'imported_title' => '{1} :count item imported|[2,*] :count items imported',
             'not_imported_title' => 'Nothing was imported',
-            'not_imported_body' => 'The file has errors: upload it again in «Import» to see them in the preview.',
+            'not_imported_body' => 'The file has errors: upload it again in "Import" to see them in the preview.',
             'not_imported_columns_body' => 'The file lacks required columns or repeats one: compare it with the template.',
             'not_imported_empty_body' => 'The file has no item to import.',
             'not_imported_date_body' => 'Nothing can be imported today: :reason',

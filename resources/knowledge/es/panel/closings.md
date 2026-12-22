@@ -19,12 +19,12 @@ Cerrar, reabrir y aprobar necesitan el permiso **Cerrar y aprobar el inventario*
 
 1. En el menú lateral, abre **Asociación** y elige **Cierres del inventario**. Si ves los bienes, está debajo de **Inventario**.
 2. Pulsa **Cerrar inventario**.
-3. Escribe una **Etiqueta** que no se repita, por ejemplo «Ejercicio 2026».
+3. Escribe una **Etiqueta** que no se repita, por ejemplo "Ejercicio 2026".
 4. Elige la **Fecha del inventario**: el día al que se refiere, normalmente el último del ejercicio. No puede ser posterior a hoy.
 5. Pulsa **Siguiente** para ver el **Resumen**: cuántos bienes y unidades tendrá la copia, su valor y cuántos están sin valorar. También avisa de los bienes que tienen bajas, ajustes o traslados posteriores a esa fecha, que se copian como estaban entonces, y de los adquiridos después, que quedan fuera.
 6. Pulsa **Cerrar inventario**.
 
-La copia se hace bien a bien. De cada ficha se reconstruyen las unidades y la ubicación que tenía al terminar ese día; el resto (estado, valor, categoría, descripción, fecha de adquisición, justificante…) se copia tal como está en el momento de cerrar. Los bienes sin fecha de adquisición entran en todos los cierres. El cierre queda **Sin aprobar**.
+La copia se hace bien a bien. De cada ficha se reconstruyen las unidades y la ubicación que tenía al terminar ese día. El resto (estado, valor, categoría, descripción, fecha de adquisición, justificante…) se copia tal como está en el momento de cerrar. Los bienes sin fecha de adquisición entran en todos los cierres. El cierre queda **Sin aprobar**.
 
 > [!TIP]
 > Si vas a corregir valores o estados de ese ejercicio, hazlo antes de cerrarlo.
@@ -50,7 +50,7 @@ Si al revisar la copia ves un error, reabre el cierre, corrige los bienes y vuel
 2. Marca **Entiendo que el cierre se borra y no se puede deshacer**.
 3. Pulsa **Reabrir**.
 
-El cierre y su copia se borran; los bienes no cambian. Al reabrirlo dejan de valer las fechas que bloqueaba, así que puedes anotar bajas, traslados o ajustes con fecha de ese ejercicio. Un cierre aprobado no se puede reabrir.
+El cierre y su copia se borran. Los bienes no cambian. Al reabrirlo dejan de valer las fechas que bloqueaba, así que puedes anotar bajas, traslados o ajustes con fecha de ese ejercicio. Un cierre aprobado no se puede reabrir.
 
 ## Aprobar un cierre en asamblea
 
@@ -58,7 +58,7 @@ Cuando la asamblea general ha aprobado el inventario:
 
 1. Abre el cierre y pulsa **Aprobar**.
 2. Elige la **Fecha de la asamblea**. No puede ser anterior a la fecha del inventario ni posterior a hoy.
-3. En **Acta**, escribe dónde consta la aprobación, por ejemplo «Acta de la asamblea ordinaria de 2027».
+3. En **Acta**, escribe dónde consta la aprobación, por ejemplo "Acta de la asamblea ordinaria de 2027".
 4. Marca **Entiendo que una vez aprobado no se puede reabrir ni cambiar**.
 5. Pulsa **Aprobar**.
 
@@ -87,10 +87,10 @@ La hoja lista los bienes por categoría, con el total de cada categoría y el to
 
 ## Si algo no sale bien
 
-- **«Ya hay un cierre sin aprobar»**: apruébalo o reábrelo antes de cerrar otro.
-- **«La fecha tiene que ser posterior a la del último cierre aprobado»**: el ejercicio que intentas cerrar ya está dentro de un cierre aprobado.
-- **«Entre todos los bienes, el valor es demasiado grande para guardarlo»**: algún valor por unidad está mal escrito. Búscalo en la lista de bienes, corrígelo y vuelve a cerrar.
-- **«Este cierre ya no existe»**: otra persona lo ha reabierto mientras lo mirabas.
+- **"Ya hay un cierre sin aprobar"**: apruébalo o reábrelo antes de cerrar otro.
+- **"La fecha tiene que ser posterior a la del último cierre aprobado"**: el ejercicio que intentas cerrar ya está dentro de un cierre aprobado.
+- **"Entre todos los bienes, el valor es demasiado grande para guardarlo"**: algún valor por unidad está mal escrito. Búscalo en la lista de bienes, corrígelo y vuelve a cerrar.
+- **"Este cierre ya no existe"**: otra persona lo ha reabierto mientras lo mirabas.
 - **No ves Exportar ni Imprimir**: te falta el permiso **Ver el inventario**.
 
 [[action:filament.admin.resources.cierres-del-inventario.index|Ver los cierres|if=inventory.can_view_closings]]
