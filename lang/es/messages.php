@@ -86,7 +86,7 @@ return [
             'notes' => 'Notas',
         ],
         'helpers' => [
-            'barcode' => 'EAN, UPC o ISBN. Escríbelo, pásale un lector o pulsa «Escanear» para leerlo con la cámara del móvil.',
+            'barcode' => 'EAN, UPC o ISBN. Escríbelo, pásale un lector o pulsa "Escanear" para leerlo con la cámara del móvil.',
             'location' => 'Dónde se guarda. Después solo se cambia trasladando el bien.',
             'initial_quantity' => 'Cuántas unidades iguales se adquirieron a la vez. Después solo cambia con bajas o ajustes de recuento.',
             'acquired_on' => 'Vacía si no se sabe.',
@@ -130,7 +130,7 @@ return [
         'validation' => [
             'acquired_on' => [
                 'future' => 'La fecha de adquisición no puede ser posterior a hoy.',
-                'closed' => 'El inventario está cerrado a :date: la fecha de adquisición tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir; si no, deja la fecha vacía o pon una posterior y cuéntalo en las notas.',
+                'closed' => 'El inventario está cerrado a :date: la fecha de adquisición tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir. Si no, deja la fecha vacía o pon una posterior y cuéntalo en las notas.',
             ],
             'amount' => 'Escribe un importe en euros sin signo, con dos decimales como mucho (por ejemplo, 12,50).',
             'barcode' => 'No es un código de barras válido (EAN-13, EAN-8, UPC-A o ISBN): revisa los dígitos.',
@@ -144,11 +144,11 @@ return [
         'barcode' => [
             'scan' => 'Escanear',
             'item_heading' => 'Ya hay un bien con este código',
-            'item_description' => 'Ya hay un bien con este código: «:name». ¿Copiar su nombre, categoría, descripción y foto a este formulario? Podrás cambiarlos antes de guardar.',
+            'item_description' => 'Ya hay un bien con este código: ":name". ¿Copiar su nombre, categoría, descripción y foto a este formulario? Podrás cambiarlos antes de guardar.',
             'item_submit' => 'Copiar los datos',
             'book_heading' => 'Libro encontrado en Open Library',
-            'book_description' => '«:title». :details¿Rellenar el nombre y la descripción con estos datos? Podrás cambiarlos antes de guardar.',
-            'book_description_with_cover' => '«:title». :details¿Rellenar el nombre y la descripción con estos datos y traer la portada al guardar? Podrás cambiarlos antes de guardar.',
+            'book_description' => '":title". :details¿Rellenar el nombre y la descripción con estos datos? Podrás cambiarlos antes de guardar.',
+            'book_description_with_cover' => '":title". :details¿Rellenar el nombre y la descripción con estos datos y traer la portada al guardar? Podrás cambiarlos antes de guardar.',
             'book_submit' => 'Rellenar',
             'book_authors' => 'Autoría: :names',
             'book_publishers' => 'Editorial: :names',
@@ -189,10 +189,10 @@ return [
             ],
             'helpers' => [
                 'units' => 'Cuántas se dan de baja, de :quantity en vigor.',
-                'occurred_on' => 'El día en que pasó; puede ser anterior a hoy.',
-                'retire_note' => 'Obligatoria si el motivo es «Otro».',
-                'location' => 'Ahora está en «:location». Se trasladan todas las unidades.',
-                'quantity' => 'Ahora constan :quantity (se dieron de alta :initial). Para dar de baja unidades, usa «Dar de baja».',
+                'occurred_on' => 'El día en que pasó. Puede ser anterior a hoy.',
+                'retire_note' => 'Obligatoria si el motivo es "Otro".',
+                'location' => 'Ahora está en ":location". Se trasladan todas las unidades.',
+                'quantity' => 'Ahora constan :quantity (se dieron de alta :initial). Para dar de baja unidades, usa "Dar de baja".',
                 'adjust_note' => 'Por qué no cuadraba el recuento.',
             ],
             'reasons' => [
@@ -213,7 +213,7 @@ return [
             ],
             'retire' => [
                 'label' => 'Dar de baja',
-                'heading' => 'Dar de baja «:name»',
+                'heading' => 'Dar de baja ":name"',
                 'description' => 'Las unidades dadas de baja dejan de contar en el inventario, pero quedan en el historial.',
                 'submit' => 'Dar de baja',
                 'confirmation' => 'Entiendo que se dan de baja todas las unidades y el bien solo queda en el historial',
@@ -221,21 +221,21 @@ return [
             ],
             'relocate' => [
                 'label' => 'Trasladar',
-                'heading' => 'Trasladar «:name»',
+                'heading' => 'Trasladar ":name"',
                 'description' => 'Para separar unidades en otra ubicación, da de baja las que se van y da de alta otra ficha.',
                 'submit' => 'Trasladar',
                 'done' => 'Traslado registrado',
             ],
             'adjust_count' => [
                 'label' => 'Ajustar recuento',
-                'heading' => 'Ajustar el recuento de «:name»',
+                'heading' => 'Ajustar el recuento de ":name"',
                 'description' => 'Corrige una cantidad mal escrita o un recuento que no cuadra, al alza o a la baja. Las unidades con que se dio de alta no cambian.',
                 'submit' => 'Ajustar',
                 'done' => 'Recuento ajustado',
             ],
             'history' => [
                 'label' => 'Ver historial',
-                'heading' => 'Historial de «:name»',
+                'heading' => 'Historial de ":name"',
                 'close' => 'Cerrar',
                 'empty' => 'Este bien no tiene movimientos.',
                 'note' => 'Nota: :note',
@@ -247,7 +247,7 @@ return [
             'details' => [
                 'units' => 'Unidades: :delta',
                 'reason' => 'Motivo: :reason',
-                'relocated' => 'De «:from» a «:to»',
+                'relocated' => 'De ":from" a ":to"',
                 'unknown_location' => 'ubicación sin nombre',
                 'change' => ':field: :from → :to',
                 'empty' => 'vacío',
@@ -260,7 +260,7 @@ return [
             'validation' => [
                 'occurred_on' => [
                     'future' => 'La fecha no puede ser posterior a hoy.',
-                    'closed' => 'El inventario está cerrado a :date: la fecha tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir para anotarlo; si no, anótalo con el día en que se descubre y explícalo en la nota.',
+                    'closed' => 'El inventario está cerrado a :date: la fecha tiene que ser posterior. Si ese cierre aún no está aprobado, se puede reabrir para anotarlo. Si no, anótalo con el día en que se descubre y explícalo en la nota.',
                 ],
                 'quantity_too_high' => 'Con un valor por unidad de :value, el bien puede tener como mucho :max unidades: entre todas no pueden pasar de :total.',
             ],
@@ -276,7 +276,7 @@ return [
                 'not_saved' => 'No se ha guardado: revisa los datos, puede que el bien o la ubicación ya no exista.',
             ],
         ],
-        'delete_description' => 'El bien y su historial se borrarán para siempre. Borra solo una ficha creada por error; un bien que ya no se tiene se da de baja.',
+        'delete_description' => 'El bien y su historial se borrarán para siempre. Borra solo una ficha creada por error. Un bien que ya no se tiene se da de baja.',
         'delete_in_closing' => 'No se puede borrar: este bien estuvo en un cierre del inventario. Si ya no se tiene, dalo de baja.',
     ],
 
@@ -300,10 +300,10 @@ return [
             'unvalued_count' => 'Sin valorar',
         ],
         'helpers' => [
-            'label' => 'Por ejemplo, «Ejercicio 2026». No puede repetirse.',
+            'label' => 'Por ejemplo, "Ejercicio 2026". No puede repetirse.',
             'closed_on' => 'El día al que se refiere el inventario. Se copian los bienes tal como estaban al terminar ese día.',
             'approved_on' => 'El día en que la asamblea general aprobó el inventario.',
-            'approval_reference' => 'Por ejemplo, «Acta de la asamblea ordinaria de 2027».',
+            'approval_reference' => 'Por ejemplo, "Acta de la asamblea ordinaria de 2027".',
         ],
         'statuses' => [
             'closed' => 'Sin aprobar',
@@ -314,7 +314,7 @@ return [
         'sections' => [
             'closing' => 'Cierre',
             'totals' => 'Totales',
-            'totals_description' => 'El valor suma solo los bienes valorados; los que no tienen valor se cuentan aparte.',
+            'totals_description' => 'El valor suma solo los bienes valorados. Los que no tienen valor se cuentan aparte.',
             'approval' => 'Aprobación en asamblea',
             'items' => 'Bienes',
         ],
@@ -339,7 +339,7 @@ return [
         ],
         'reopen' => [
             'label' => 'Reabrir',
-            'heading' => 'Reabrir «:label»',
+            'heading' => 'Reabrir ":label"',
             'description' => 'El cierre y su copia de los bienes se borrarán para que puedas corregir datos y volver a cerrar. Los bienes no cambian.',
             'confirmation' => 'Entiendo que el cierre se borra y no se puede deshacer',
             'submit' => 'Reabrir',
@@ -347,7 +347,7 @@ return [
         ],
         'approve' => [
             'label' => 'Aprobar',
-            'heading' => 'Aprobar «:label»',
+            'heading' => 'Aprobar ":label"',
             'description' => 'Anota la asamblea general que aprobó este inventario. Una vez aprobado no se puede reabrir ni cambiar.',
             'confirmation' => 'Entiendo que una vez aprobado no se puede reabrir ni cambiar',
             'submit' => 'Aprobar',
@@ -357,7 +357,7 @@ return [
             'empty' => 'Este cierre no tiene bienes.',
             'units' => '{1} :count unidad|[2,*] :count unidades',
             'unit_value' => ':value por unidad',
-            'subtotal' => 'Total de «:category»',
+            'subtotal' => 'Total de ":category"',
             'total' => 'Total general',
             'unknown_date' => 'Fecha de adquisición desconocida',
             'acquired_on' => 'Adquirido el :date',
@@ -378,8 +378,8 @@ return [
             'not_saved' => 'No se ha guardado: revisa los datos.',
         ],
         'print' => [
-            'title' => 'Inventario «:label»',
-            'heading' => 'Inventario de bienes «:label»',
+            'title' => 'Inventario ":label"',
+            'heading' => 'Inventario de bienes ":label"',
             'hint' => 'Imprime esta hoja o guárdala como PDF desde el navegador.',
             'actions' => 'Acciones de la hoja',
             'back' => 'Volver al cierre',
@@ -434,7 +434,7 @@ return [
         ],
         'fields' => [
             'file' => 'Hoja de cálculo',
-            'file_help' => 'Un archivo .xlsx o .csv de :size como mucho y :max filas como mucho, con las columnas de la plantilla. El estado y la forma de adquisición se escriben con su nombre; la fecha, como AAAA-MM-DD o DD/MM/AAAA; los importes, con coma o punto y sin separador de miles. La fecha, los valores y el código de barras pueden quedar vacíos.',
+            'file_help' => 'Un archivo .xlsx o .csv de :size como mucho y :max filas como mucho, con las columnas de la plantilla. El estado y la forma de adquisición se escriben con su nombre. La fecha, como AAAA-MM-DD o DD/MM/AAAA. Los importes, con coma o punto y sin separador de miles. La fecha, los valores y el código de barras pueden quedar vacíos.',
             'file_too_large' => 'El archivo pesa más de :size.',
             'megabytes' => ':count MB',
         ],
@@ -461,7 +461,7 @@ return [
             'new_categories' => 'Categorías que se crearán',
             'new_locations' => 'Ubicaciones que se crearán',
             'problems' => '{1} :count error|[2,*] :count errores',
-            'problem' => 'Fila :row, columna «:column»: :problem',
+            'problem' => 'Fila :row, columna ":column": :problem',
             'more_problems' => '{1} Y :count error más.|[2,*] Y :count errores más.',
         ],
         'problems' => [
@@ -480,7 +480,7 @@ return [
         'notifications' => [
             'imported_title' => '{1} :count bien importado|[2,*] :count bienes importados',
             'not_imported_title' => 'No se ha importado nada',
-            'not_imported_body' => 'El archivo tiene errores: vuelve a subirlo en «Importar» para verlos en la vista previa.',
+            'not_imported_body' => 'El archivo tiene errores: vuelve a subirlo en "Importar" para verlos en la vista previa.',
             'not_imported_columns_body' => 'Al archivo le faltan columnas obligatorias o tiene alguna repetida: compáralo con la plantilla.',
             'not_imported_empty_body' => 'El archivo no tiene ningún bien que importar.',
             'not_imported_date_body' => 'Hoy no se puede importar: :reason',

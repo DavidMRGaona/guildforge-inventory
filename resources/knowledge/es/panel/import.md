@@ -33,7 +33,7 @@ Cada bien entra con todas sus unidades en vigor y un movimiento de **Importació
 - Obligatorias: **Nombre**, **Categoría**, **Ubicación**, **Cantidad**, **Estado** y **Forma de adquisición**.
 - Opcionales: **Descripción**, **Fecha de adquisición**, **Valor por unidad**, **Justificante**, **Valor contable**, **Cargas**, **Notas** y **Código de barras** (EAN-13, EAN-8, UPC-A o ISBN).
 - El orden da igual. Una columna que no es de la plantilla se ignora y la vista previa la nombra.
-- **Estado** y **Forma de adquisición** se escriben con su nombre: «Bueno», «Deteriorado», «Inservible»; «Compra», «Donación», «Fabricación propia».
+- **Estado** y **Forma de adquisición** se escriben con su nombre: "Bueno", "Deteriorado", "Inservible", "Compra", "Donación", "Fabricación propia".
 - Fechas como `2025-12-31` o `31/12/2025`, nunca posteriores a hoy. Pueden ser de cualquier día pasado, también anteriores a un cierre aprobado.
 - Importes con coma o punto decimal y sin separador de miles, por ejemplo `12,50`. La cantidad por el valor por unidad no puede pasar de 9.999.999.999,99 €.
 - Las categorías y ubicaciones que no existan se crean, comparando los nombres sin mayúsculas ni espacios de más.
@@ -42,8 +42,8 @@ De una celda con fórmula se lee el resultado que guardó la hoja. Y al exportar
 
 ## Si algo no sale bien
 
-- **«Faltan columnas obligatorias» o «Hay columnas repetidas»**: compara las cabeceras con la plantilla.
-- **«Hoy no se puede importar»**: el último cierre tiene la fecha de hoy. Reabre el cierre si no está aprobado, o importa mañana.
-- **«No se ha podido guardar la importación»**: no se ha guardado nada. Vuelve a intentarlo dentro de un rato.
+- **"Faltan columnas obligatorias" o "Hay columnas repetidas"**: compara las cabeceras con la plantilla.
+- **"Hoy no se puede importar"**: el último cierre tiene la fecha de hoy. Reabre el cierre si no está aprobado, o importa mañana.
+- **"No se ha podido guardar la importación"**: no se ha guardado nada. Vuelve a intentarlo dentro de un rato.
 
 [[action:filament.admin.resources.inventario.index|Ver el inventario|if=inventory:inventory.manage]]

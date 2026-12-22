@@ -20,8 +20,8 @@ Esta guía explica las piezas y quién puede hacer cada cosa. Las demás guías 
 
 | Pieza | Qué es |
 |---|---|
-| **Bien** | Una ficha por adquisición: lo que se compró, se donó o se fabricó de una vez. Diez sillas iguales compradas juntas son una ficha con 10 unidades; si un año después se compran cinco más, son otra ficha. |
-| **Movimiento** | Todo lo que le pasa a un bien queda en su historial: el alta, las correcciones, los cambios de estado, las bajas, los traslados, los ajustes de recuento y la importación, con la fecha y quién lo anotó. El historial no se edita ni se borra; solo desaparece si se borra una ficha creada por error. |
+| **Bien** | Una ficha por adquisición: lo que se compró, se donó o se fabricó de una vez. Diez sillas iguales compradas juntas son una ficha con 10 unidades. Si un año después se compran cinco más, son otra ficha. |
+| **Movimiento** | Todo lo que le pasa a un bien queda en su historial: el alta, las correcciones, los cambios de estado, las bajas, los traslados, los ajustes de recuento y la importación, con la fecha y quién lo anotó. El historial no se edita ni se borra. Solo desaparece si se borra una ficha creada por error. |
 | **Categoría** | Agrupa los bienes: mobiliario, juegos de mesa, material informático… |
 | **Ubicación** | Dónde se guarda cada bien: el local, un almacén, un trastero… |
 | **Cierre** | La copia del inventario a una fecha, normalmente el último día del ejercicio, que se presenta a la asamblea y queda **Aprobado** cuando ella lo aprueba. |
@@ -64,7 +64,7 @@ Para cambiar el orden en que salen en las listas y en los desplegables:
 
 Cambiar el nombre de una categoría o una ubicación no cambia el historial: cada movimiento guarda los nombres que tenían cuando se anotó.
 
-Una categoría o una ubicación solo se puede borrar si ningún bien la usa, tampoco uno dado de baja; mientras alguno la use, **Borrar** no aparece. Al borrarla tienes que marcar la casilla **Entiendo que no se puede deshacer**.
+Una categoría o una ubicación solo se puede borrar si ningún bien la usa, tampoco uno dado de baja. Mientras alguno la use, **Borrar** no aparece. Al borrarla tienes que marcar la casilla **Entiendo que no se puede deshacer**.
 
 > [!TIP]
 > Si importas el inventario desde una hoja de cálculo, las categorías y las ubicaciones que falten se crean solas.

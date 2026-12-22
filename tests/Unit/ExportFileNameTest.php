@@ -27,7 +27,7 @@ final class ExportFileNameTest extends TestCase
     {
         return [
             'plain' => ['Ejercicio 2025', 'inventario-ejercicio-2025'],
-            'accents and quotes' => ['«Año» 2025/26: cierre', 'inventario-ano-2025-26-cierre'],
+            'accents and quotes' => ['"Año" 2025/26: cierre', 'inventario-ano-2025-26-cierre'],
             'path and header tricks' => ["../../etc/passwd\r\nX-Header: 1", 'inventario-etc-passwd-x-header-1'],
             'only symbols' => ['¿?¡!', 'inventario-cierre'],
             'at sign' => ['Cierre @ local', 'inventario-cierre-local'],
