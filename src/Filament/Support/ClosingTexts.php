@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Filament\Support;
 
+use App\Domain\Profiles\PublicName;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use DateTimeInterface;
 use Modules\Inventory\Application\DTOs\InventoryTotalsDTO;
@@ -75,9 +76,7 @@ final class ClosingTexts
             return (string) $account->name;
         }
 
-        $publicName = $account->display_name;
-
-        return is_string($publicName) && $publicName !== '' ? $publicName : self::text('nameless');
+        return PublicName::isMissing($account->display_name) ? self::text('nameless') : (string) $account->display_name;
     }
 
     /**

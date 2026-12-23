@@ -29,6 +29,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryLocati
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryMovementModel;
 use Modules\Inventory\Tests\Support\ActsWithInventoryPermissions;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
+use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionClass;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
@@ -297,10 +298,14 @@ final class ItemMovementActionsTest extends ModuleTestCase
         $this->assertLessThan(strpos($html, '10/01/2026'), strpos($html, '01/03/2026'));
     }
 
-    public function test_the_history_never_shows_an_account_name(): void
+    #[TestWith([null])]
+    #[TestWith(['   '])]
+    #[TestWith(["\u{A0}"])]
+    #[TestWith(["\t\u{A0}\u{3000} "])]
+    public function test_the_history_never_shows_an_account_name(?string $none): void
     {
         $item = $this->anItem();
-        $nameless = UserModel::factory()->create(['name' => 'Luis Ejemplo', 'display_name' => null]);
+        $nameless = UserModel::factory()->create(['name' => 'Luis Ejemplo', 'display_name' => $none]);
         $this->movement($item, ['type' => 'acquired', 'quantity_delta' => 4, 'occurred_on' => '2026-01-10', 'actor_id' => $nameless->id]);
         $this->movement($item, ['type' => 'count_adjusted', 'quantity_delta' => 1, 'note' => 'Recuento', 'occurred_on' => '2026-02-10']);
 
