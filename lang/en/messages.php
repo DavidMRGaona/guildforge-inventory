@@ -7,6 +7,10 @@ return [
 
     // Shown under the free texts where somebody could be named (inventory#32)
     'no_people' => 'Do not write people\'s names or contact details here: they are not part of the copy of their data, nor erased when their account is anonymized.',
+    // Where the text reaches somebody else's copy, or can no longer be changed, it says so
+    'no_people_item' => 'Do not write people\'s names or contact details in the name or the description: they are not erased when their account is anonymized. The name is also part of the copy of whoever records anything about the good, and both are copied into the closings, which cannot be changed once approved.',
+    'no_people_label' => 'Do not write people\'s names: the label is part of the copy of whoever closes or approves, and once the closing is approved it cannot be changed.',
+    'no_people_reference' => 'Do not write people\'s names or contact details: once the closing is approved, the minutes cannot be changed.',
 
     'permissions' => [
         'view_any' => 'View the inventory',

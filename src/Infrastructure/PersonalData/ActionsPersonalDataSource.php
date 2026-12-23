@@ -123,7 +123,12 @@ final readonly class ActionsPersonalDataSource implements PersonalDataSourceInte
             }
 
             if ($closing->approved_by === $userId) {
-                $data['closings'][] = ['label' => $closing->label, 'closed_on' => $closing->closed_on->format('Y-m-d'), 'action' => 'approved'];
+                $data['closings'][] = [
+                    'label' => $closing->label,
+                    'closed_on' => $closing->closed_on->format('Y-m-d'),
+                    'action' => 'approved',
+                    'approved_on' => $closing->approved_on?->format('Y-m-d'),
+                ];
                 $records[] = $this->closingRecord('closing_approved', $closing->label, 'approved_on', (string) $closing->approved_on?->format('d/m/Y'));
             }
         }

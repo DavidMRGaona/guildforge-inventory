@@ -61,6 +61,7 @@ final class InventoryCategoryResource extends BaseResource
     {
         return $schema->components([
             Section::make()
+                ->description(__('inventory::messages.no_people'))
                 ->schema([
                     CatalogueFields::name(static fn (string $name, ?string $exceptId): bool => app(CategoryServiceInterface::class)->isNameTaken($name, $exceptId)),
                 ]),

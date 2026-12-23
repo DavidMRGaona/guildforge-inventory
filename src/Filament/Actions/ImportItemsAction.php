@@ -74,7 +74,7 @@ final class ImportItemsAction
             ->color('gray')
             ->authorize(static fn (): bool => self::allowed())
             ->modalHeading(self::text('action.heading'))
-            ->modalDescription(self::text('action.description'))
+            ->modalDescription(self::text('action.description').' '.__('inventory::messages.no_people'))
             ->modalWidth(Width::FourExtraLarge)
             ->modalSubmitActionLabel(self::text('action.submit'))
             // Only a file the import would take now; the server checks it all again anyway

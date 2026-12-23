@@ -105,7 +105,7 @@ El módulo borra él mismo la foto que deja de usarse: la sustituida al editar, 
 
 La fuente `inventory.actions` entrega en la copia de los datos de una persona lo que hizo con su cuenta: los bienes que dio de alta, los movimientos que registró y los cierres que hizo o marcó como aprobados. No entrega notas ni cambios, que son texto sobre los bienes y pueden hablar de otras personas. Al anonimizar no cambia nada: solo queda el identificador de una cuenta que el core anonimiza.
 
-Los textos libres (ubicaciones, notas, cargas, notas de los movimientos) no se buscan. Los formularios piden que no se anoten datos de personas.
+Los textos libres no se buscan. Todos los campos donde se escriben, y el diálogo de importación, piden que no se anoten datos de personas, y los que salen en la copia de otra persona o ya no se pueden cambiar lo dicen. Corregir un nombre ya escrito no lo quita del historial de movimientos ni de un cierre aprobado.
 
 Solo se consulta fuera un ISBN que ninguna ficha tiene ya, en Open Library: los datos del libro en `openlibrary.org` y la portada en `covers.openlibrary.org`, que la sirve desde el Internet Archive (`archive.org` y sus servidores `ia<n>.us.archive.org`). Se envía únicamente el número, desde el servidor, por https, sin cookies ni datos de la cuenta ni de la asociación, y solo a esos hosts: cada redirección se comprueba antes de seguirla. Las respuestas no se guardan en los registros. Los demás códigos no salen del sitio.
 

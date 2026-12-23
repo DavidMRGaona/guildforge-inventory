@@ -88,11 +88,14 @@ final class ActionsPersonalDataSourceTest extends PersonalDataSourceTestCase
     public function test_an_approval_is_told_apart_from_the_closing(): void
     {
         $user = UserModel::factory()->create();
-        $this->anApprovedClosing('2025-12-31', ['approved_by' => $user->id]);
+        $this->anApprovedClosing('2025-12-31', ['approved_by' => $user->id, 'approved_on' => '2026-02-20']);
 
         $export = $this->personalDataSource()->exportFor(PersonalDataSubject::forAccount((string) $user->id));
 
-        $this->assertSame([['label' => 'Ejercicio 2025', 'closed_on' => '2025-12-31', 'action' => 'approved']], $export->data['closings']);
+        $this->assertSame(
+            [['label' => 'Ejercicio 2025', 'closed_on' => '2025-12-31', 'action' => 'approved', 'approved_on' => '2026-02-20']],
+            $export->data['closings'],
+        );
         $this->assertSame(__('inventory::personal_data.actions.closing_approved'), $export->records[0]->title);
     }
 
