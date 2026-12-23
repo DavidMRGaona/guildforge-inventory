@@ -106,7 +106,8 @@ final class ItemServiceTest extends ModuleTestCase
         try {
             $this->service()->create($this->newItem($this->category->id, $this->location->id), null);
             $this->fail('The failure was swallowed');
-        } catch (RuntimeException) {
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The history could not be written', $exception->getMessage());
         }
 
         $this->assertSame(0, InventoryItemModel::query()->count());
@@ -126,7 +127,8 @@ final class ItemServiceTest extends ModuleTestCase
         try {
             $this->service()->update($item->id, $this->details($this->category->id, ['name' => 'Otro nombre']), null);
             $this->fail('The failure was swallowed');
-        } catch (RuntimeException) {
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The history could not be written', $exception->getMessage());
         }
 
         $stored = InventoryItemModel::query()->findOrFail($item->id);

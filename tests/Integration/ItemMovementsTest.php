@@ -336,7 +336,8 @@ final class ItemMovementsTest extends ModuleTestCase
         try {
             $this->act($action, $item, '2026-06-15');
             $this->fail('The failure was swallowed');
-        } catch (RuntimeException) {
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The history could not be written', $exception->getMessage());
         }
 
         $item->refresh();
