@@ -5,6 +5,13 @@ declare(strict_types=1);
 return [
     'title' => 'Inventario',
 
+    // Shown under the free texts where somebody could be named (inventory#32)
+    'no_people' => 'No anotes nombres ni datos de contacto de personas: no salen en la copia de sus datos ni se borran al anonimizar su cuenta.',
+    // Where the text reaches somebody else's copy, or can no longer be changed, it says so
+    'no_people_item' => 'No anotes nombres ni datos de contacto de personas en el nombre ni en la descripción: no se borran al anonimizar su cuenta. El nombre sale además en la copia de quien registre algo sobre el bien, y ambos se copian en los cierres, que una vez aprobados no se pueden cambiar.',
+    'no_people_label' => 'No anotes nombres de personas: la etiqueta sale en la copia de quien cierre o apruebe, y con el cierre aprobado ya no se puede cambiar.',
+    'no_people_reference' => 'No anotes nombres ni datos de contacto de personas: una vez aprobado el cierre, el acta no se puede cambiar.',
+
     'permissions' => [
         'view_any' => 'Ver el inventario',
         'view_any_description' => 'Ver los bienes, su historial y los cierres del inventario, y exportarlos e imprimirlos.',

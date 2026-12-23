@@ -82,7 +82,7 @@ final class ItemMovementActions
 
                 Textarea::make('note')
                     ->label(self::text('fields.note'))
-                    ->helperText(self::text('helpers.retire_note'))
+                    ->helperText(self::text('helpers.retire_note').' '.__('inventory::messages.no_people'))
                     ->maxLength(Movement::NOTE_MAX_LENGTH)
                     ->required(static fn (Get $get): bool => $get('reason') === RetirementReason::Other->value)
                     ->rows(3),
@@ -127,6 +127,7 @@ final class ItemMovementActions
 
                 Textarea::make('note')
                     ->label(self::text('fields.note'))
+                    ->helperText(__('inventory::messages.no_people'))
                     ->maxLength(Movement::NOTE_MAX_LENGTH)
                     ->rows(3),
             ])
@@ -172,7 +173,7 @@ final class ItemMovementActions
 
                 Textarea::make('note')
                     ->label(self::text('fields.note'))
-                    ->helperText(self::text('helpers.adjust_note'))
+                    ->helperText(self::text('helpers.adjust_note').' '.__('inventory::messages.no_people'))
                     ->maxLength(Movement::NOTE_MAX_LENGTH)
                     ->required()
                     ->rows(3),

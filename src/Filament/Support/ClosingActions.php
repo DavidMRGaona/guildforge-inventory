@@ -67,7 +67,7 @@ final class ClosingActions
                     ->schema([
                         TextInput::make('label')
                             ->label(self::text('fields.label'))
-                            ->helperText(self::text('helpers.label'))
+                            ->helperText(self::text('helpers.label').' '.__('inventory::messages.no_people_label'))
                             ->required()
                             ->maxLength(Closing::LABEL_MAX_LENGTH)
                             ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
@@ -204,7 +204,7 @@ final class ClosingActions
 
                 TextInput::make('approval_reference')
                     ->label(self::text('fields.approval_reference'))
-                    ->helperText(self::text('helpers.approval_reference'))
+                    ->helperText(self::text('helpers.approval_reference').' '.__('inventory::messages.no_people_reference'))
                     ->required()
                     ->maxLength(Closing::REFERENCE_MAX_LENGTH),
 

@@ -149,6 +149,8 @@ final class InventoryItemResource extends BaseResource
     {
         return $schema->components([
             Section::make(self::text('sections.item'))
+                // Once for the name and the description
+                ->description(__('inventory::messages.no_people_item'))
                 ->columns(2)
                 ->schema([
                     self::barcodeInput(),
@@ -236,7 +238,7 @@ final class InventoryItemResource extends BaseResource
 
                     TextInput::make('voucher_reference')
                         ->label(self::text('fields.voucher_reference'))
-                        ->helperText(self::text('helpers.voucher_reference'))
+                        ->helperText(self::text('helpers.voucher_reference').' '.__('inventory::messages.no_people'))
                         ->maxLength(ItemDetails::VOUCHER_MAX_LENGTH),
 
                     self::amountInput('book_value')
@@ -244,7 +246,7 @@ final class InventoryItemResource extends BaseResource
 
                     Textarea::make('encumbrances')
                         ->label(self::text('fields.encumbrances'))
-                        ->helperText(self::text('helpers.encumbrances'))
+                        ->helperText(self::text('helpers.encumbrances').' '.__('inventory::messages.no_people'))
                         ->maxLength(ItemDetails::ENCUMBRANCES_MAX_LENGTH)
                         ->rows(2),
                 ]),
@@ -284,6 +286,7 @@ final class InventoryItemResource extends BaseResource
 
                     Textarea::make('notes')
                         ->label(self::text('fields.notes'))
+                        ->helperText(__('inventory::messages.no_people'))
                         ->maxLength(ItemDetails::NOTES_MAX_LENGTH)
                         ->rows(3),
                 ]),

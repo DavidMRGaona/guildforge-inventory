@@ -69,6 +69,20 @@ Una categoría o una ubicación solo se puede borrar si ningún bien la usa, tam
 > [!TIP]
 > Si importas el inventario desde una hoja de cálculo, las categorías y las ubicaciones que falten se crean solas.
 
+## Datos de personas
+
+El inventario trata de bienes. No anotes nombres ni datos de contacto de personas en ningún texto: nombre y descripción de bienes y ubicaciones, categorías, justificante, cargas, notas, notas de un movimiento, etiqueta del cierre y acta. Si hace falta decir quién guarda algo, usa el cargo o el sitio, por ejemplo "Secretaría" o "Trastero de la junta".
+
+Quien descarga sus datos ve lo que registró con su cuenta: altas, movimientos y cierres. No ve lo que otras personas hayan escrito de ella en un texto, y eso tampoco se borra al anonimizar su cuenta.
+
+Si encuentras un nombre, corrígelo, pero no desaparece del todo:
+
+- Al corregir un bien, el valor anterior se guarda en su historial.
+- Los movimientos conservan el nombre que tenían la ubicación o la categoría cuando se anotaron, y su nota no se puede corregir.
+- Un cierre aprobado no se puede cambiar.
+
+Nada de eso se puede editar desde el panel.
+
 ## Si algo no sale bien
 
 - **No ves Inventario en el menú**: te falta el permiso **Ver el inventario** o **Gestionar el inventario**. Pídeselo a la administración.

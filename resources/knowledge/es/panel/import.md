@@ -30,6 +30,8 @@ Cada bien entra con todas sus unidades en vigor y un movimiento de **Importació
 
 ## Columnas
 
+No anotes nombres ni datos de contacto de personas en ninguna columna: nada los busca, así que no salen en la copia de sus datos ni se borran al anonimizar su cuenta.
+
 - Obligatorias: **Nombre**, **Categoría**, **Ubicación**, **Cantidad**, **Estado** y **Forma de adquisición**.
 - Opcionales: **Descripción**, **Fecha de adquisición**, **Valor por unidad**, **Justificante**, **Valor contable**, **Cargas**, **Notas** y **Código de barras** (EAN-13, EAN-8, UPC-A o ISBN).
 - El orden da igual. Una columna que no es de la plantilla se ignora y la vista previa la nombra.

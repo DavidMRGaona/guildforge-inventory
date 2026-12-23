@@ -63,6 +63,8 @@ final class InventoryLocationResource extends BaseResource
     {
         return $schema->components([
             Section::make()
+                // Once for both fields: either could say who keeps the goods
+                ->description(__('inventory::messages.no_people'))
                 ->schema([
                     CatalogueFields::name(static fn (string $name, ?string $exceptId): bool => app(LocationServiceInterface::class)->isNameTaken($name, $exceptId)),
 

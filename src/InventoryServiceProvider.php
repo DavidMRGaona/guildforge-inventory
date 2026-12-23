@@ -8,6 +8,7 @@ use App\Application\Knowledge\Contracts\KnowledgeCapabilityInterface;
 use App\Application\Media\Contracts\MediaUsageSourceInterface;
 use App\Application\Modules\DTOs\PanelScriptDTO;
 use App\Application\Modules\DTOs\PermissionDTO;
+use App\Application\PersonalData\Contracts\PersonalDataSourceInterface;
 use App\Modules\ModuleServiceProvider;
 use Modules\Inventory\Application\Services\BarcodeLookupInterface;
 use Modules\Inventory\Application\Services\BookCatalogueInterface;
@@ -35,6 +36,7 @@ use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentC
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentItemRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentLocationRepository;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Repositories\EloquentMovementRepository;
+use Modules\Inventory\Infrastructure\PersonalData\ActionsPersonalDataSource;
 use Modules\Inventory\Infrastructure\Services\Barcode\BarcodeLookup;
 use Modules\Inventory\Infrastructure\Services\Barcode\OpenLibraryBookCatalogue;
 use Modules\Inventory\Infrastructure\Services\CategoryService;
@@ -93,6 +95,16 @@ final class InventoryServiceProvider extends ModuleServiceProvider
             InventoryItemModel::class => InventoryItemPolicy::class,
             InventoryClosingModel::class => InventoryClosingPolicy::class,
         ];
+    }
+
+    /**
+     * What the module keeps about an account: what it did in the inventory (core#1055)
+     *
+     * @return list<class-string<PersonalDataSourceInterface>>
+     */
+    public function registerPersonalDataSources(): array
+    {
+        return [ActionsPersonalDataSource::class];
     }
 
     /**

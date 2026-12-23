@@ -6,7 +6,7 @@ Ayuda a cumplir el artículo 14.1 de la Ley Orgánica 1/2002, reguladora del Der
 
 ## Requisitos
 
-- GuildForge core `^3.103.0` (el lector de códigos de barras se carga con los scripts del panel del core, desde 3.103.0)
+- GuildForge core `^3.117.0` (contrato de datos personales, desde 3.117.0, y lector de códigos de barras cargado con los scripts del panel del core)
 - PHP >= 8.5, Laravel >= 13, Filament 5
 
 El core rechaza el módulo si no se cumplen (`module.json` → `requires`).
@@ -102,6 +102,10 @@ El módulo borra él mismo la foto que deja de usarse: la sustituida al editar, 
 - Las consultas de códigos de barras, portadas incluidas, están limitadas a 20 por minuto y cuenta.
 
 ## Privacidad
+
+La fuente `inventory.actions` entrega en la copia de los datos de una persona lo que hizo con su cuenta: los bienes que dio de alta, los movimientos que registró y los cierres que hizo o marcó como aprobados. No entrega notas ni cambios, que son texto sobre los bienes y pueden hablar de otras personas. Al anonimizar no cambia nada: solo queda el identificador de una cuenta que el core anonimiza.
+
+Los textos libres no se buscan. Todos los campos donde se escriben, y el diálogo de importación, piden que no se anoten datos de personas, y los que salen en la copia de otra persona o ya no se pueden cambiar lo dicen. Corregir un nombre ya escrito no lo quita del historial de movimientos ni de un cierre aprobado.
 
 Solo se consulta fuera un ISBN que ninguna ficha tiene ya, en Open Library: los datos del libro en `openlibrary.org` y la portada en `covers.openlibrary.org`, que la sirve desde el Internet Archive (`archive.org` y sus servidores `ia<n>.us.archive.org`). Se envía únicamente el número, desde el servidor, por https, sin cookies ni datos de la cuenta ni de la asociación, y solo a esos hosts: cada redirección se comprueba antes de seguirla. Las respuestas no se guardan en los registros. Los demás códigos no salen del sitio.
 
