@@ -1,7 +1,7 @@
 {
   "name": "inventory",
   "displayName": "Inventario",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "repository": "DavidMRGaona/guildforge-inventory",
   "namespace": "Modules\\Inventory",
   "provider": "InventoryServiceProvider",
