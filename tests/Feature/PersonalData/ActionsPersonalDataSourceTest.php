@@ -12,9 +12,11 @@ use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Modules\Inventory\Domain\Enums\MovementType;
 use Modules\Inventory\Infrastructure\PersonalData\ActionsPersonalDataSource;
 use Modules\Inventory\Tests\Support\CreatesInventoryClosings;
 use Modules\Inventory\Tests\Support\CreatesInventoryItems;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\PersonalData\PersonalDataPerson;
 use Tests\Support\PersonalData\PersonalDataSourceTestCase;
 
@@ -54,6 +56,29 @@ final class ActionsPersonalDataSourceTest extends PersonalDataSourceTestCase
         return ['inventory_items', 'inventory_movements', 'inventory_closings'];
     }
 
+    /**
+     * As the history of the good names them: the person never reads the stored value nor a key (inventory#42).
+     *
+     * @param  list<string>  $names  in the order of the cases
+     */
+    #[TestWith(['es', ['Alta', 'Baja', 'Traslado', 'Cambio de estado', 'Corrección', 'Importación', 'Ajuste de recuento']])]
+    #[TestWith(['en', ['Added', 'Retired', 'Moved', 'Condition changed', 'Corrected', 'Imported', 'Count adjusted']])]
+    public function test_every_kind_of_movement_has_its_name(string $locale, array $names): void
+    {
+        app()->setLocale($locale);
+        $user = UserModel::factory()->create();
+        // Added by somebody else, so adding or importing it is told as a movement too
+        $item = $this->anItem();
+        foreach (MovementType::cases() as $index => $type) {
+            $this->aMovement($item, $type->value, '2026-02-0'.($index + 1), ['actor_id' => $user->id]);
+        }
+
+        $export = $this->personalDataSource()->exportFor(PersonalDataSubject::forAccount((string) $user->id));
+
+        $this->assertSame($names, array_column($export->records, 'title'));
+        $this->assertSame(array_column(MovementType::cases(), 'value'), array_column($export->data['movements'], 'type'), 'The JSON keeps the stored value.');
+    }
+
     public function test_the_copy_lists_what_the_account_did_and_nothing_written_about_others(): void
     {
         config(['app.display_timezone' => 'Europe/Madrid']);
@@ -78,8 +103,8 @@ final class ActionsPersonalDataSourceTest extends PersonalDataSourceTestCase
         // The addition is told once, though it also opened the item's history
         $this->assertSame([
             $text('item_registered'),
-            __('inventory::messages.movements.types.retired'),
-            __('inventory::messages.movements.types.corrected'),
+            'Baja',
+            'Corrección',
             $text('closing_made'),
         ], array_column($export->records, 'title'));
         $this->assertSame([$text('fields.item') => 'Proyector', $text('fields.date') => '16/01/2026'], $export->records[0]->fields);

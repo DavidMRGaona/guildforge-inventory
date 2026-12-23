@@ -109,7 +109,7 @@ final readonly class ActionsPersonalDataSource implements PersonalDataSourceInte
 
             if (! $opening || ! $registered->has($movement->item_id)) {
                 $records[] = $this->itemRecord(
-                    __('inventory::messages.movements.types.'.$movement->type),
+                    __('inventory::messages.items.movements.types.'.$movement->type),
                     $name,
                     $movement->occurred_on->format('d/m/Y'),
                 );
