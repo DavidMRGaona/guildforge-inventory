@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory\Filament\Support;
 
 use App\Application\Services\TimezoneServiceInterface;
+use App\Domain\Profiles\PublicName;
 use DateTimeImmutable;
 use Illuminate\Support\Str;
 use Modules\Inventory\Domain\Enums\MovementType;
@@ -181,11 +182,9 @@ final class ItemHistory
             return self::text('history.by', ['name' => (string) $account->name]);
         }
 
-        $publicName = $account->display_name;
-
-        return is_string($publicName) && $publicName !== ''
-            ? self::text('history.by', ['name' => $publicName])
-            : self::text('history.by_nameless');
+        return PublicName::isMissing($account->display_name)
+            ? self::text('history.by_nameless')
+            : self::text('history.by', ['name' => (string) $account->display_name]);
     }
 
     /**
