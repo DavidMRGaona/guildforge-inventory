@@ -244,7 +244,7 @@ final class InventoryItemResource extends BaseResource
 
                     Textarea::make('encumbrances')
                         ->label(self::text('fields.encumbrances'))
-                        ->helperText(self::text('helpers.encumbrances'))
+                        ->helperText(self::text('helpers.encumbrances').' '.__('inventory::messages.no_people'))
                         ->maxLength(ItemDetails::ENCUMBRANCES_MAX_LENGTH)
                         ->rows(2),
                 ]),
@@ -284,6 +284,7 @@ final class InventoryItemResource extends BaseResource
 
                     Textarea::make('notes')
                         ->label(self::text('fields.notes'))
+                        ->helperText(__('inventory::messages.no_people'))
                         ->maxLength(ItemDetails::NOTES_MAX_LENGTH)
                         ->rows(3),
                 ]),

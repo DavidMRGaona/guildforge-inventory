@@ -5,6 +5,9 @@ declare(strict_types=1);
 return [
     'title' => 'Inventory',
 
+    // Shown under the free texts where somebody could be named (inventory#32)
+    'no_people' => 'Do not write people\'s names or contact details here: they are not part of the copy of their data, nor erased when their account is anonymized.',
+
     'permissions' => [
         'view_any' => 'View the inventory',
         'view_any_description' => 'View the items, their history and the inventory closings, and export and print them.',

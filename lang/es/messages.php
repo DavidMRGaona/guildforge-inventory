@@ -5,6 +5,9 @@ declare(strict_types=1);
 return [
     'title' => 'Inventario',
 
+    // Shown under the free texts where somebody could be named (inventory#32)
+    'no_people' => 'No anotes nombres ni datos de contacto de personas: no salen en la copia de sus datos ni se borran al anonimizar su cuenta.',
+
     'permissions' => [
         'view_any' => 'Ver el inventario',
         'view_any_description' => 'Ver los bienes, su historial y los cierres del inventario, y exportarlos e imprimirlos.',
