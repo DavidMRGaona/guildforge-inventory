@@ -60,7 +60,7 @@ Desde que se cierra, aprobado o no, los movimientos y las altas a mano tienen qu
 
 ### Exportación e impresión
 
-La lista de bienes (con sus filtros y su búsqueda) y la copia de cada cierre se exportan a `.xlsx` y `.csv` (UTF-8 con BOM y `;`, para las hojas de cálculo en español). Los textos que empiezan por `=`, `+`, `-` o `@` salen con una comilla delante, para que ninguna hoja los ejecute como fórmula. Cada cierre tiene una hoja imprimible con subtotales por categoría, total general y huecos para la firma de la secretaría y el «Vº Bº» de la presidencia. Las dos cosas funcionan también al impersonar en «Solo mirar».
+La lista de bienes (con sus filtros y su búsqueda) y la copia de cada cierre se exportan a `.xlsx` y `.csv` (UTF-8 con BOM y `;`, para las hojas de cálculo en español). Los textos que empiezan por `=`, `+`, `-` o `@` salen con una comilla delante, para que ninguna hoja los ejecute como fórmula. En el `.csv` también la lleva lo que sigue a una coma, un punto y coma, un tabulador o un salto de línea, por si alguien lo abre con otro separador. Cada cierre tiene una hoja imprimible con subtotales por categoría, total general y huecos para la firma de la secretaría y el «Vº Bº» de la presidencia. Las dos cosas funcionan también al impersonar en «Solo mirar».
 
 ### Importación
 
