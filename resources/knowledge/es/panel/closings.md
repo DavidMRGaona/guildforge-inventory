@@ -76,7 +76,7 @@ Puedes descargar en `.xlsx` (Excel) o `.csv`:
 
 El `.csv` está pensado para las hojas de cálculo en español: separa las columnas con punto y coma y respeta las tildes. Los importes llevan coma decimal y las fechas, día, mes y año.
 
-Los nombres, las descripciones, los justificantes y las cargas los escriben personas, así que se protegen: un texto que empiece por `=`, `+`, `-`, `@` o un carácter de control (un tabulador o un retorno de carro) sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute como una fórmula. Las notas de las fichas no se exportan.
+Los nombres, las descripciones, los justificantes y las cargas los escriben personas, así que se protegen: un texto que empiece por `=`, `+`, `-`, `@` o un carácter de control (un tabulador o un retorno de carro) sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute como una fórmula. En el `.csv` la comilla aparece también dentro del texto, si uno de esos signos va detrás de una coma, un punto y coma o un salto de línea: `Mesa, -2 sillas` sale como `Mesa, '-2 sillas`. Las notas de las fichas no se exportan.
 
 ## Imprimir para firmar
 
