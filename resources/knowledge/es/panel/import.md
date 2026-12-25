@@ -40,7 +40,7 @@ No anotes nombres ni datos de contacto de personas en ninguna columna: nada los 
 - Importes con coma o punto decimal y sin separador de miles, por ejemplo `12,50`. La cantidad por el valor por unidad no puede pasar de 9.999.999.999,99 €.
 - Las categorías y ubicaciones que no existan se crean, comparando los nombres sin mayúsculas ni espacios de más.
 
-De una celda con fórmula se lee el resultado que guardó la hoja. Y al exportar, un texto que empiece por `=`, `+`, `-` o `@` sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute.
+De una celda con fórmula se lee el resultado que guardó la hoja. Y al exportar, un texto que empiece por `=`, `+`, `-` o `@` sale con una comilla delante, para que ninguna hoja de cálculo lo ejecute. En el `.csv` puede salir también dentro del texto.
 
 ## Si algo no sale bien
 

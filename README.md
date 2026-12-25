@@ -6,7 +6,7 @@ Ayuda a cumplir el artículo 14.1 de la Ley Orgánica 1/2002, reguladora del Der
 
 ## Requisitos
 
-- GuildForge core `^3.117.0` (contrato de datos personales, desde 3.117.0, y lector de códigos de barras cargado con los scripts del panel del core)
+- GuildForge core `^3.127.0` (protección de los textos exportados contra fórmulas; antes, contrato de datos personales y lector de códigos de barras cargado con los scripts del panel del core)
 - PHP >= 8.5, Laravel >= 13, Filament 5
 
 El core rechaza el módulo si no se cumplen (`module.json` → `requires`).

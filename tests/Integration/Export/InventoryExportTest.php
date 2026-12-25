@@ -215,7 +215,7 @@ final class InventoryExportTest extends ModuleTestCase
             'voucher_reference' => '-1',
             'encumbrances' => "\t=1",
         ]);
-        $this->anItem(['name' => 'Sin valor', 'unit_value' => null, 'acquired_on' => null]);
+        $this->anItem(['name' => 'Sin valor', 'description' => 'Mesa, -2 sillas', 'unit_value' => null, 'acquired_on' => null]);
 
         $bytes = (new XlsxInventoryExport)->bytes($this->currentTable());
         $rows = $this->readXlsx($bytes);
@@ -243,6 +243,8 @@ final class InventoryExportTest extends ModuleTestCase
 
         $unvalued = $rows[2];
         $this->assertSame('Sin valor', $unvalued[self::NAME]->getValue());
+        // A cell of a workbook is never split: only its start matters
+        $this->assertSame('Mesa, -2 sillas', $unvalued[self::DESCRIPTION]->getValue());
         $this->assertTrue($this->isBlank($unvalued[self::UNIT_VALUE] ?? null));
         $this->assertTrue($this->isBlank($unvalued[self::TOTAL_VALUE] ?? null));
         $this->assertTrue($this->isBlank($unvalued[self::ACQUIRED_ON] ?? null));
