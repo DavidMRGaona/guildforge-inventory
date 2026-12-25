@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Infrastructure\Export;
 
+use App\Application\Spreadsheets\FormulaGuard;
 use DateTimeInterface;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use OpenSpout\Common\Entity\Cell;

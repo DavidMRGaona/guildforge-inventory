@@ -215,7 +215,7 @@ final class InventoryExportTest extends ModuleTestCase
             'voucher_reference' => '-1',
             'encumbrances' => "\t=1",
         ]);
-        $this->anItem(['name' => 'Sin valor', 'unit_value' => null, 'acquired_on' => null]);
+        $this->anItem(['name' => 'Sin valor', 'description' => 'Mesa, -2 sillas', 'unit_value' => null, 'acquired_on' => null]);
 
         $bytes = (new XlsxInventoryExport)->bytes($this->currentTable());
         $rows = $this->readXlsx($bytes);
@@ -243,6 +243,8 @@ final class InventoryExportTest extends ModuleTestCase
 
         $unvalued = $rows[2];
         $this->assertSame('Sin valor', $unvalued[self::NAME]->getValue());
+        // A cell of a workbook is never split: only its start matters
+        $this->assertSame('Mesa, -2 sillas', $unvalued[self::DESCRIPTION]->getValue());
         $this->assertTrue($this->isBlank($unvalued[self::UNIT_VALUE] ?? null));
         $this->assertTrue($this->isBlank($unvalued[self::TOTAL_VALUE] ?? null));
         $this->assertTrue($this->isBlank($unvalued[self::ACQUIRED_ON] ?? null));
@@ -290,6 +292,35 @@ final class InventoryExportTest extends ModuleTestCase
         $this->assertSame('', $lines[2][self::UNIT_VALUE]);
         $this->assertSame('', $lines[2][self::TOTAL_VALUE]);
         $this->assertSame('', $lines[2][self::ACQUIRED_ON]);
+    }
+
+    /**
+     * The file uses `;`, but whoever opens it may split it by another separator
+     */
+    public function test_no_cell_of_the_csv_is_a_formula_however_it_is_split(): void
+    {
+        $this->anItem([
+            'name' => 'x,=1+1',
+            'description' => "x\n@SUM(A1)",
+            'voucher_reference' => 'x;-1+1',
+            'encumbrances' => "x\t+1+1",
+        ]);
+
+        $csv = (new CsvInventoryExport)->bytes($this->currentTable());
+
+        foreach ([';', ',', "\t"] as $separator) {
+            foreach ($this->csvRows($csv, $separator) as $row) {
+                foreach ($row as $cell) {
+                    $this->assertDoesNotMatchRegularExpression('/^[ "]*[=+\-@]/', (string) $cell);
+                }
+            }
+        }
+
+        $item = $this->csvRows($csv)[1];
+        $this->assertSame(
+            ["x,'=1+1", "x\n'@SUM(A1)", "x;'-1+1", "x\t'+1+1"],
+            [$item[self::NAME], $item[self::DESCRIPTION], $item[self::VOUCHER], $item[self::ENCUMBRANCES]],
+        );
     }
 
     private function tables(): InventoryExportTables
@@ -414,7 +445,7 @@ final class InventoryExportTest extends ModuleTestCase
     /**
      * @return list<list<string>>
      */
-    private function csvRows(string $csv): array
+    private function csvRows(string $csv, string $separator = ';'): array
     {
         $stream = fopen('php://temp', 'r+b');
         $this->assertIsResource($stream);
@@ -422,7 +453,7 @@ final class InventoryExportTest extends ModuleTestCase
         rewind($stream);
         $rows = [];
 
-        while (($row = fgetcsv($stream, separator: ';', escape: '')) !== false) {
+        while (($row = fgetcsv($stream, separator: $separator, escape: '')) !== false) {
             /** @var list<string> $row */
             $rows[] = $row;
         }

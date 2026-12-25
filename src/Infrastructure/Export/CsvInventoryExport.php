@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Inventory\Infrastructure\Export;
 
+use App\Application\Spreadsheets\FormulaGuard;
 use DateTimeInterface;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use RuntimeException;
@@ -23,7 +24,7 @@ final class CsvInventoryExport
     public function write(ExportTable $table, $output): void
     {
         fwrite($output, "\u{FEFF}");
-        fputcsv($output, array_map(FormulaGuard::neutralise(...), $table->headers), self::SEPARATOR, escape: '');
+        fputcsv($output, array_map(FormulaGuard::neutraliseInCsv(...), $table->headers), self::SEPARATOR, escape: '');
 
         foreach ($table->rows as $values) {
             fputcsv($output, array_map($this->text(...), $values), self::SEPARATOR, escape: '');
@@ -55,7 +56,7 @@ final class CsvInventoryExport
     {
         return match (true) {
             $value === null => '',
-            is_string($value) => FormulaGuard::neutralise($value),
+            is_string($value) => FormulaGuard::neutraliseInCsv($value),
             is_int($value) => (string) $value,
             $value instanceof Money => $value->format(',', ''),
             default => $value->format('d/m/Y'),
