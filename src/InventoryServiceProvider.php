@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Inventory;
 
 use App\Application\Knowledge\Contracts\KnowledgeCapabilityInterface;
+use App\Application\Legal\Contracts\PrivacyPolicyPiecesInterface;
 use App\Application\Media\Contracts\MediaUsageSourceInterface;
 use App\Application\Modules\DTOs\PanelScriptDTO;
 use App\Application\Modules\DTOs\PermissionDTO;
@@ -27,6 +28,7 @@ use Modules\Inventory\Filament\Media\InventoryItemPhotoMediaSource;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\CreateInventoryItem;
 use Modules\Inventory\Filament\Resources\InventoryItemResource\Pages\EditInventoryItem;
 use Modules\Inventory\Infrastructure\Knowledge\SeesClosingsCapability;
+use Modules\Inventory\Infrastructure\Legal\InventoryPolicyPieces;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryCategoryModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryClosingModel;
 use Modules\Inventory\Infrastructure\Persistence\Eloquent\Models\InventoryItemModel;
@@ -105,6 +107,16 @@ final class InventoryServiceProvider extends ModuleServiceProvider
     public function registerPersonalDataSources(): array
     {
         return [ActionsPersonalDataSource::class];
+    }
+
+    /**
+     * What the privacy policy says about the module (core >= 3.128, core#1278).
+     *
+     * @return array<class-string<PrivacyPolicyPiecesInterface>>
+     */
+    public function registerPrivacyPolicyPieces(): array
+    {
+        return [InventoryPolicyPieces::class];
     }
 
     /**

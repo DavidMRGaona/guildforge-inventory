@@ -6,7 +6,7 @@ Ayuda a cumplir el artículo 14.1 de la Ley Orgánica 1/2002, reguladora del Der
 
 ## Requisitos
 
-- GuildForge core `^3.127.0` (protección de los textos exportados contra fórmulas; antes, contrato de datos personales y lector de códigos de barras cargado con los scripts del panel del core)
+- GuildForge core `^3.128.0` (textos de los módulos en la política de privacidad; antes, protección de los textos exportados contra fórmulas; antes, contrato de datos personales y lector de códigos de barras cargado con los scripts del panel del core)
 - PHP >= 8.5, Laravel >= 13, Filament 5
 
 El core rechaza el módulo si no se cumplen (`module.json` → `requires`).
@@ -110,6 +110,10 @@ Los textos libres no se buscan. Todos los campos donde se escriben, y el diálog
 Solo se consulta fuera un ISBN que ninguna ficha tiene ya, en Open Library: los datos del libro en `openlibrary.org` y la portada en `covers.openlibrary.org`, que la sirve desde el Internet Archive (`archive.org` y sus servidores `ia<n>.us.archive.org`). Se envía únicamente el número, desde el servidor, por https, sin cookies ni datos de la cuenta ni de la asociación, y solo a esos hosts: cada redirección se comprueba antes de seguirla. Las respuestas no se guardan en los registros. Los demás códigos no salen del sitio.
 
 La imagen de la cámara se procesa en el navegador y no se envía: al servidor solo llega el código leído.
+
+### Política de privacidad
+
+Lo que la política de privacidad del sitio dice de el inventario está en `src/Infrastructure/Legal/InventoryPolicyPieces.php` (contrato del core `docs/modules/privacy-policy-pieces.md`), solo en castellano y sin `lang/`. **Si cambia qué datos se guardan, cuánto tiempo o quién los ve, hay que repasar ese texto en el mismo cambio.** `tests/Feature/Legal/PrivacyPolicyPiecesTest.php` compara sus frases con lo que hace el código.
 
 ## Guías de ayuda
 
