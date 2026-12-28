@@ -6,6 +6,7 @@ namespace Modules\Inventory\Tests\Integration\Export;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use DOMDocument;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use Modules\Inventory\Infrastructure\Export\CsvInventoryExport;
 use Modules\Inventory\Infrastructure\Export\ExportTable;
@@ -221,7 +222,7 @@ final class InventoryExportTest extends ModuleTestCase
         $rows = $this->readXlsx($bytes);
 
         // Amounts are shown with two decimals and days as days
-        $styles = $this->styles($bytes);
+        $styles = $this->parts($bytes)['xl/styles.xml'];
         // «#,##0.00» is a format every spreadsheet knows by its number, 4
         $this->assertStringContainsString('numFmtId="4"', $styles);
         $this->assertStringContainsString('formatCode="dd/mm/yyyy"', $styles);
@@ -254,6 +255,35 @@ final class InventoryExportTest extends ModuleTestCase
                 $this->assertNotInstanceOf(FormulaCell::class, $cell);
             }
         }
+    }
+
+    /**
+     * Whoever opens it, or an office that receives it, reads which document it is and nobody's name
+     */
+    public function test_the_properties_of_the_spreadsheet_say_which_document_it_is_and_nothing_else(): void
+    {
+        $this->anItem();
+
+        $parts = $this->parts((new XlsxInventoryExport)->bytes($this->currentTable()));
+
+        foreach ($parts as $name => $part) {
+            $this->assertDoesNotMatchRegularExpression('/openspout|untitled/i', $part, $name);
+        }
+        $this->assertSame(
+            ['Inventario 15/06/2026', '', '', ''],
+            [$this->property($parts, 'title'), $this->property($parts, 'creator'), $this->property($parts, 'lastModifiedBy'), $this->property($parts, 'Application', 'docProps/app.xml')],
+        );
+    }
+
+    public function test_the_label_of_a_closing_never_breaks_its_spreadsheet(): void
+    {
+        $closing = $this->aClosing(['label' => "Dados \u{1}& <b>tablero</b>\u{FFFE}\u{FFFF}\x1F\n2025"]);
+        $table = $this->tables()->closing($closing);
+
+        $parts = $this->parts((new XlsxInventoryExport)->bytes($table));
+
+        $this->assertSame('Inventario "Dados & <b>tablero</b> 2025"', $this->property($parts, 'title'));
+        $this->assertSame('inventario-dados-b-tablero-b-2025', $table->fileName);
     }
 
     public function test_a_spreadsheet_that_cannot_be_written_fails_as_a_runtime_error(): void
@@ -417,24 +447,41 @@ final class InventoryExportTest extends ModuleTestCase
         return $rows;
     }
 
-    private function styles(string $bytes): string
+    /**
+     * What a workbook is made of, by name
+     *
+     * @return array<string, string>
+     */
+    private function parts(string $bytes): array
     {
         $path = tempnam(sys_get_temp_dir(), 'inventory-export-test-');
         $this->assertIsString($path);
         file_put_contents($path, $bytes);
         $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $parts = [];
 
-        try {
-            $this->assertTrue($zip->open($path));
-            $styles = $zip->getFromName('xl/styles.xml');
-            $zip->close();
-        } finally {
-            unlink($path);
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $parts[(string) $zip->getNameIndex($index)] = (string) $zip->getFromIndex($index);
         }
 
-        $this->assertIsString($styles);
+        $zip->close();
+        unlink($path);
 
-        return $styles;
+        return $parts;
+    }
+
+    /**
+     * One of its properties, as whoever opens it reads it
+     *
+     * @param  array<string, string>  $parts
+     */
+    private function property(array $parts, string $name, string $part = 'docProps/core.xml'): string
+    {
+        $document = new DOMDocument;
+        $this->assertTrue($document->loadXML($parts[$part]), 'It cannot be opened');
+
+        return (string) $document->getElementsByTagNameNS('*', $name)->item(0)?->textContent;
     }
 
     private function isBlank(?Cell $cell): bool

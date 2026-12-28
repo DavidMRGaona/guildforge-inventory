@@ -6,6 +6,7 @@ namespace Modules\Inventory\Infrastructure\Export;
 
 use App\Application\Spreadsheets\FormulaGuard;
 use DateTimeInterface;
+use Illuminate\Support\Str;
 use Modules\Inventory\Domain\ValueObjects\Money;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\DateTimeCell;
@@ -17,6 +18,7 @@ use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Common\Exception\OpenSpoutException;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Options;
+use OpenSpout\Writer\XLSX\Properties;
 use OpenSpout\Writer\XLSX\Writer;
 use RuntimeException;
 
@@ -36,6 +38,9 @@ final readonly class XlsxInventoryExport
     private const float NAME_WIDTH = 40.0;
 
     private const float TEXT_WIDTH = 24.0;
+
+    /** What XML cannot hold, however it is escaped */
+    private const string NOT_IN_XML = '/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u';
 
     /**
      * @param  string|null  $temporaryFolder  where openspout writes the workbook's parts; the system's by default
@@ -76,6 +81,8 @@ final readonly class XlsxInventoryExport
     private function writeTo(string $path, ExportTable $table): void
     {
         $options = new Options;
+        // The ones left out would go with the name of openspout, which escapes the title itself
+        $options->setProperties(new Properties(title: $this->oneLine($table->title), application: null, creator: null, lastModifiedBy: null));
 
         if ($this->temporaryFolder !== null) {
             $options->setTempFolder($this->temporaryFolder);
@@ -90,6 +97,11 @@ final readonly class XlsxInventoryExport
             // Also after a failure: closing removes the temporary parts
             $writer->close();
         }
+    }
+
+    private function oneLine(string $text): string
+    {
+        return Str::squish((string) preg_replace(self::NOT_IN_XML, '', mb_scrub($text)));
     }
 
     private function writeSheet(Writer $writer, ExportTable $table): void
