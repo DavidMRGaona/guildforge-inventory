@@ -8,7 +8,8 @@ use DateTimeInterface;
 use Modules\Inventory\Domain\ValueObjects\Money;
 
 /**
- * A sheet to download: headers, rows and the file's name without extension. Each value says what
+ * A sheet to download: headers, rows, the file's name without extension and which document it is,
+ * as it reads and with nobody's name, for the properties of a workbook. Each value says what
  * kind of cell it is: a text (string), a count (int), an amount (Money), a calendar day
  * (DateTimeInterface) or nothing (null, a blank cell, never 0).
  */
@@ -22,5 +23,6 @@ final readonly class ExportTable
         public array $headers,
         public iterable $rows,
         public string $fileName,
+        public string $title,
     ) {}
 }

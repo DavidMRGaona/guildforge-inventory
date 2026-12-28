@@ -53,6 +53,7 @@ final readonly class InventoryExportTables
             $this->headers(),
             $query->lazy(self::BATCH)->map(fn (InventoryItemModel $item): array => $this->itemRow($item)),
             ExportFileName::current($day),
+            __('inventory::messages.export.sheet').' '.$day->format('d/m/Y'),
         );
     }
 
@@ -64,6 +65,8 @@ final readonly class InventoryExportTables
             $this->headers(),
             $query->lazy(self::BATCH)->map(fn (InventoryClosingItemModel $item): array => $this->copyRow($item)),
             ExportFileName::closing($closing->label),
+            // As the sheet to print is called
+            (string) __('inventory::messages.closings.print.title', ['label' => $closing->label]),
         );
     }
 
